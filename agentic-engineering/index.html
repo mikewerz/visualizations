@@ -1,0 +1,1656 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>AI Engineering to Software Factory — Guided Architecture Walkthrough</title>
+  <style>
+    :root {
+      --bg: #050b14;
+      --shell: rgba(10, 21, 37, 0.97);
+      --panel: rgba(14, 28, 48, 0.94);
+      --panel-2: rgba(18, 36, 59, 0.84);
+      --panel-3: rgba(23, 44, 70, 0.72);
+      --line: rgba(144, 178, 216, 0.18);
+      --line-strong: rgba(144, 178, 216, 0.34);
+      --text: #f4f8ff;
+      --muted: #a4b7cf;
+      --muted-2: #748aa5;
+      --blue: #60c8ff;
+      --cyan: #66eee1;
+      --purple: #a994ff;
+      --green: #68e59d;
+      --amber: #ffcb70;
+      --red: #ff7589;
+      --pink: #f28dff;
+      --shadow: 0 32px 90px rgba(0,0,0,.46);
+      --radius: 22px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body {
+      margin: 0;
+      padding: 22px;
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at 12% 4%, rgba(64, 138, 255, .19), transparent 34rem),
+        radial-gradient(circle at 88% 10%, rgba(153, 89, 255, .15), transparent 36rem),
+        linear-gradient(150deg, #040911 0%, #07111f 46%, #09192b 100%);
+      overflow-x: hidden;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: .16;
+      background-image:
+        linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+      background-size: 36px 36px;
+      mask-image: linear-gradient(to bottom, black, transparent 88%);
+    }
+    button { font: inherit; }
+
+    .app-shell {
+      width: min(1640px, 100%);
+      margin: 0 auto;
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      border: 1px solid var(--line-strong);
+      border-radius: 28px;
+      background: linear-gradient(145deg, rgba(14,29,50,.98), rgba(7,16,29,.98));
+      box-shadow: var(--shadow);
+    }
+    .app-shell::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border-radius: inherit;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
+      z-index: 20;
+    }
+
+    .topbar {
+      padding: 25px 30px 20px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(255,255,255,.025), transparent);
+    }
+    .topbar-main {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin-bottom: 9px;
+      color: var(--cyan);
+      font-size: .74rem;
+      font-weight: 850;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+    .eyebrow-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--cyan);
+      box-shadow: 0 0 18px rgba(102,238,225,.8);
+    }
+    h1 {
+      margin: 0;
+      max-width: 940px;
+      font-size: clamp(1.7rem, 2.7vw, 2.85rem);
+      line-height: 1.05;
+      letter-spacing: -.047em;
+    }
+    .topbar p {
+      max-width: 960px;
+      margin: 11px 0 0;
+      color: var(--muted);
+      font-size: .98rem;
+      line-height: 1.55;
+    }
+    .tour-controls {
+      min-width: 322px;
+      padding-top: 5px;
+      display: flex;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 9px;
+    }
+    .control-btn {
+      min-height: 42px;
+      border: 1px solid var(--line-strong);
+      border-radius: 12px;
+      padding: 0 14px;
+      color: var(--text);
+      background: rgba(21,40,65,.82);
+      cursor: pointer;
+      transition: transform .16s ease, border-color .16s ease, background .16s ease, opacity .16s ease;
+    }
+    .control-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      border-color: rgba(96,200,255,.68);
+      background: rgba(28,54,88,.95);
+    }
+    .control-btn.primary {
+      border-color: rgba(96,200,255,.65);
+      background: linear-gradient(135deg, rgba(62,151,226,.96), rgba(100,103,222,.96));
+      font-weight: 800;
+    }
+    .control-btn:disabled { opacity: .34; cursor: default; }
+    .control-btn:focus-visible, .phase-btn:focus-visible {
+      outline: 3px solid rgba(96,200,255,.34);
+      outline-offset: 2px;
+    }
+
+    .scope-strip {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0,1fr));
+      gap: 7px;
+      margin-top: 20px;
+    }
+    .scope-chip {
+      min-height: 46px;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(8,19,34,.58);
+      color: var(--muted-2);
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      transition: border-color .2s ease, background .2s ease, color .2s ease, transform .2s ease;
+    }
+    .scope-chip span {
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+      width: 25px;
+      height: 25px;
+      border-radius: 8px;
+      background: rgba(255,255,255,.045);
+      font-size: .72rem;
+      font-weight: 900;
+    }
+    .scope-chip strong { font-size: .78rem; line-height: 1.15; }
+    .scope-chip.done {
+      color: #bdd0e6;
+      border-color: rgba(102,238,225,.22);
+      background: rgba(18,51,60,.28);
+    }
+    .scope-chip.active {
+      color: var(--text);
+      border-color: rgba(102,238,225,.65);
+      background: linear-gradient(135deg, rgba(27,82,92,.58), rgba(31,56,91,.6));
+      transform: translateY(-1px);
+      box-shadow: 0 0 24px rgba(102,238,225,.08);
+    }
+    .taxonomy-note {
+      margin-top: 11px;
+      padding: 10px 13px;
+      border: 1px solid rgba(169,148,255,.2);
+      border-radius: 12px;
+      color: #bdc9dc;
+      background: rgba(56,43,85,.25);
+      font-size: .84rem;
+      line-height: 1.45;
+    }
+    .taxonomy-note strong { color: #e1d9ff; }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 326px minmax(0,1fr);
+      min-height: 850px;
+    }
+    .phase-nav {
+      min-height: 850px;
+      max-height: calc(100vh - 214px);
+      overflow-y: auto;
+      padding: 18px 15px 24px;
+      border-right: 1px solid var(--line);
+      background: rgba(5,14,26,.57);
+      scrollbar-width: thin;
+      scrollbar-color: rgba(116,138,165,.4) transparent;
+    }
+    .nav-heading {
+      padding: 0 9px 8px;
+      color: var(--muted-2);
+      font-size: .71rem;
+      font-weight: 850;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    .phase-group-label {
+      margin: 14px 8px 6px;
+      color: #8ca3bf;
+      font-size: .67rem;
+      font-weight: 900;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    .phase-list { display: flex; flex-direction: column; gap: 6px; }
+    .phase-btn {
+      width: 100%;
+      min-height: 57px;
+      display: grid;
+      grid-template-columns: 36px 1fr;
+      gap: 9px;
+      align-items: center;
+      text-align: left;
+      padding: 7px 8px;
+      border: 1px solid transparent;
+      border-radius: 13px;
+      color: var(--muted);
+      background: transparent;
+      cursor: pointer;
+      transition: background .16s ease, border-color .16s ease, color .16s ease, transform .16s ease;
+    }
+    .phase-btn:hover {
+      color: #dce7f5;
+      background: rgba(22,42,68,.58);
+      transform: translateX(2px);
+    }
+    .phase-btn.active {
+      color: var(--text);
+      border-color: rgba(96,200,255,.48);
+      background: linear-gradient(135deg, rgba(31,74,111,.85), rgba(49,48,104,.72));
+      box-shadow: 0 10px 28px rgba(0,0,0,.18);
+    }
+    .phase-number {
+      display: grid;
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: rgba(255,255,255,.035);
+      color: var(--muted-2);
+      font-size: .69rem;
+      font-weight: 900;
+    }
+    .phase-btn.active .phase-number {
+      color: #08131f;
+      border-color: transparent;
+      background: var(--cyan);
+      box-shadow: 0 0 17px rgba(102,238,225,.28);
+    }
+    .phase-copy { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .phase-copy strong { color: inherit; font-size: .87rem; line-height: 1.18; }
+    .phase-copy span { color: var(--muted-2); font-size: .71rem; line-height: 1.28; }
+    .phase-btn.active .phase-copy span { color: #b6c7dc; }
+
+    .stage { min-width: 0; padding: 22px 24px 18px; }
+    .stage-heading {
+      min-height: 102px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    .stage-index {
+      margin-bottom: 7px;
+      color: var(--cyan);
+      font-size: .72rem;
+      font-weight: 850;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h2 {
+      margin: 0;
+      max-width: 900px;
+      font-size: clamp(1.35rem, 2vw, 2.03rem);
+      line-height: 1.12;
+      letter-spacing: -.032em;
+    }
+    .added-pill {
+      max-width: 390px;
+      padding: 9px 12px;
+      border: 1px solid rgba(102,238,225,.3);
+      border-radius: 999px;
+      background: rgba(21,74,80,.3);
+      color: #c5fbf5;
+      font-size: .77rem;
+      font-weight: 750;
+      line-height: 1.3;
+      text-align: right;
+    }
+    .stage-facts {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.45fr;
+      gap: 8px;
+      margin: 0 0 12px;
+    }
+    .fact {
+      min-height: 64px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: rgba(10,22,39,.58);
+    }
+    .fact label {
+      display: block;
+      margin-bottom: 5px;
+      color: var(--muted-2);
+      font-size: .64rem;
+      font-weight: 850;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+    .fact strong {
+      color: #e9f2ff;
+      font-size: .82rem;
+      line-height: 1.32;
+    }
+
+    .graph-card {
+      overflow: hidden;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+      background:
+        radial-gradient(circle at 50% 44%, rgba(45,84,130,.16), transparent 37rem),
+        linear-gradient(180deg, rgba(12,26,45,.97), rgba(8,18,32,.96));
+      box-shadow: 0 22px 60px rgba(0,0,0,.24);
+    }
+    .graph-toolbar {
+      min-height: 45px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 15px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255,255,255,.018);
+    }
+    .graph-label {
+      color: var(--muted);
+      font-size: .71rem;
+      font-weight: 850;
+      letter-spacing: .11em;
+      text-transform: uppercase;
+    }
+    .toolbar-right { display: flex; align-items: center; gap: 14px; }
+    .legend { display: flex; align-items: center; gap: 10px; color: var(--muted-2); font-size: .69rem; }
+    .legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .legend i { width: 17px; height: 3px; border-radius: 9px; background: #5f9dc3; }
+    .legend .fail { background: var(--red); }
+    .legend .feedback { background: var(--purple); }
+    .demo-state {
+      min-width: 70px;
+      text-align: right;
+      color: var(--muted-2);
+      font-size: .72rem;
+      font-weight: 800;
+    }
+    .demo-state.running { color: var(--cyan); }
+    #architectureGraph {
+      display: block;
+      width: 100%;
+      height: auto;
+      min-height: 500px;
+      background-image:
+        linear-gradient(rgba(255,255,255,.022) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.022) 1px, transparent 1px);
+      background-size: 38px 38px;
+    }
+
+    .lane-label {
+      fill: #6f86a2;
+      font-size: 14px;
+      font-weight: 850;
+      letter-spacing: 2.1px;
+    }
+    .boundary {
+      fill: rgba(47,83,124,.055);
+      stroke: rgba(96,200,255,.36);
+      stroke-width: 2;
+      stroke-dasharray: 8 8;
+    }
+    .boundary.harness { fill: rgba(105,77,175,.07); stroke: rgba(169,148,255,.5); }
+    .boundary.loop { fill: rgba(34,112,119,.05); stroke: rgba(102,238,225,.48); }
+    .boundary.graph { fill: rgba(53,91,138,.05); stroke: rgba(96,200,255,.44); }
+    .boundary.security { fill: rgba(142,96,37,.055); stroke: rgba(255,203,112,.52); }
+    .boundary.learning { fill: rgba(113,55,127,.05); stroke: rgba(242,141,255,.48); }
+    .boundary.new-boundary { animation: boundaryPulse 1.7s ease-in-out 2; }
+    .boundary-label-bg { fill: #0b1a2d; stroke: rgba(142,178,218,.18); }
+    .boundary-label { fill: #aabdd3; font-size: 12px; font-weight: 800; letter-spacing: .5px; }
+    .boundary-label.harness { fill: #d3c8ff; }
+    .boundary-label.loop { fill: #c4fbf5; }
+    .boundary-label.security { fill: #ffe3ad; }
+    .boundary-label.learning { fill: #f5c7ff; }
+
+    .edge {
+      fill: none;
+      stroke: #536c88;
+      stroke-width: 3;
+      opacity: .72;
+      marker-end: url(#arrowDefault);
+      transition: opacity .18s ease, stroke .18s ease, stroke-width .18s ease;
+    }
+    .edge.pass { stroke: #5f9dc3; marker-end: url(#arrowPass); }
+    .edge.fail { stroke: #b95c6c; marker-end: url(#arrowFail); }
+    .edge.human { stroke: #b78a50; marker-end: url(#arrowHuman); }
+    .edge.feedback { stroke: #a26ab8; marker-end: url(#arrowFeedback); }
+    .edge.telemetry { stroke: #45909b; marker-end: url(#arrowTelemetry); stroke-dasharray: 6 7; }
+    .edge.control { stroke: #6686b9; marker-end: url(#arrowControl); }
+    .edge.new-edge { stroke-dasharray: 9 7; animation: dashFlow 1.2s linear infinite; opacity: .95; }
+    .edge.active { stroke: var(--cyan); stroke-width: 5; opacity: 1; filter: url(#edgeGlow); }
+    .edge.fail.active { stroke: var(--red); }
+    .edge.feedback.active { stroke: var(--purple); }
+    .edge.telemetry.active { stroke: var(--cyan); }
+    .edge-label-bg { fill: #0b192b; stroke: rgba(144,178,216,.15); }
+    .edge-label { fill: #9db1ca; font-size: 12px; font-weight: 800; text-anchor: middle; }
+
+    .node-card {
+      stroke: rgba(151,184,221,.25);
+      stroke-width: 1.5;
+      filter: drop-shadow(0 10px 15px rgba(0,0,0,.18));
+      transition: stroke .18s ease, filter .18s ease, transform .18s ease;
+    }
+    .node-source .node-card { fill: url(#nodeSource); }
+    .node-human .node-card { fill: url(#nodeHuman); }
+    .node-agent .node-card { fill: url(#nodeAgent); }
+    .node-context .node-card { fill: url(#nodeContext); }
+    .node-control .node-card { fill: url(#nodeControl); }
+    .node-quality .node-card { fill: url(#nodeQuality); }
+    .node-fail .node-card { fill: url(#nodeFail); }
+    .node-store .node-card { fill: url(#nodeStore); }
+    .node-release .node-card { fill: url(#nodeRelease); }
+    .node-improve .node-card { fill: url(#nodeImprove); }
+    .node-workspace .node-card { fill: url(#nodeWorkspace); }
+    .node-group.active .node-card { stroke: var(--cyan); stroke-width: 3; filter: url(#nodeGlow); }
+    .node-group.fail-active .node-card { stroke: var(--red); stroke-width: 3; filter: url(#redGlow); }
+    .node-group.new-node .node-card { stroke: rgba(102,238,225,.82); stroke-width: 2.5; animation: nodePulse 1.65s ease-in-out 2; }
+    .node-icon-bg { opacity: .92; }
+    .node-icon { fill: white; text-anchor: middle; dominant-baseline: middle; font-size: 11px; font-weight: 950; }
+    .node-title { fill: #f5f8fd; font-size: 15px; font-weight: 850; }
+    .node-subtitle { fill: #a6b8ce; font-size: 11.8px; }
+    .node-detail { fill: #8298b4; font-size: 10.8px; }
+    .chip-bg { fill: rgba(255,255,255,.05); stroke: rgba(151,184,221,.15); }
+    .chip-text { fill: #acbfd5; font-size: 9.8px; font-weight: 800; text-anchor: middle; }
+    .new-badge-bg { fill: var(--cyan); }
+    .new-badge-text { fill: #07121d; font-size: 8px; font-weight: 950; text-anchor: middle; }
+
+    .ticket circle { filter: url(#tokenGlow); stroke: rgba(255,255,255,.72); stroke-width: 1.5; }
+    .ticket text { fill: #06111d; font-size: 10px; font-weight: 950; text-anchor: middle; dominant-baseline: middle; }
+    .toast-bg { fill: rgba(10,22,38,.97); stroke: rgba(144,178,216,.35); }
+    .toast-text { fill: #e7f0fb; font-size: 12px; font-weight: 780; text-anchor: middle; }
+
+    .demo-banner {
+      min-height: 73px;
+      display: grid;
+      grid-template-columns: 38px minmax(0,1fr) auto;
+      gap: 12px;
+      align-items: center;
+      padding: 11px 14px;
+      border-top: 1px solid var(--line);
+      background: rgba(9,20,35,.88);
+    }
+    .demo-banner.fail { background: rgba(77,29,42,.36); }
+    .demo-banner.success { background: rgba(25,74,52,.32); }
+    .demo-banner.improve { background: rgba(72,39,86,.34); }
+    .demo-icon {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      border: 1px solid rgba(96,200,255,.3);
+      background: rgba(40,83,120,.43);
+      color: var(--cyan);
+      font-size: 1.05rem;
+      font-weight: 950;
+    }
+    .fail .demo-icon { color: #ffd5db; border-color: rgba(255,117,137,.38); background: rgba(131,43,58,.35); }
+    .success .demo-icon { color: #d7ffe6; border-color: rgba(104,229,157,.38); background: rgba(39,113,75,.34); }
+    .improve .demo-icon { color: #f7d6ff; border-color: rgba(242,141,255,.38); background: rgba(99,50,116,.34); }
+    .demo-copy { min-width: 0; }
+    .demo-copy strong { display: block; color: #eef5fe; font-size: .86rem; line-height: 1.25; }
+    .demo-copy span { display: block; margin-top: 3px; color: var(--muted); font-size: .75rem; line-height: 1.35; }
+    .replay-inline {
+      min-height: 36px;
+      padding: 0 12px;
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      color: #dce8f6;
+      background: rgba(22,42,67,.75);
+      cursor: pointer;
+    }
+
+    .explanation-card {
+      display: grid;
+      grid-template-columns: minmax(0,1.5fr) minmax(250px,.75fr) minmax(250px,.75fr);
+      gap: 11px;
+      margin-top: 12px;
+    }
+    .explanation-text, .insight-card {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: rgba(12,25,43,.72);
+    }
+    .explanation-text { padding: 15px 17px; }
+    .explanation-text p { margin: 0; color: #b4c4d7; font-size: .85rem; line-height: 1.57; }
+    .explanation-text p + p { margin-top: 10px; }
+    .insight-card { padding: 14px; }
+    .insight-card.add { background: linear-gradient(145deg, rgba(24,70,75,.35), rgba(12,28,46,.72)); }
+    .insight-card.gap { background: linear-gradient(145deg, rgba(79,54,31,.28), rgba(12,28,46,.72)); }
+    .insight-label {
+      margin-bottom: 8px;
+      color: var(--cyan);
+      font-size: .64rem;
+      font-weight: 900;
+      letter-spacing: .11em;
+      text-transform: uppercase;
+    }
+    .gap .insight-label { color: var(--amber); }
+    .insight-card strong { display: block; color: #eff6ff; font-size: .86rem; line-height: 1.32; }
+    .insight-card p { margin: 7px 0 0; color: var(--muted); font-size: .75rem; line-height: 1.43; }
+
+    .stage-footer {
+      min-height: 42px;
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      color: var(--muted-2);
+      font-size: .69rem;
+    }
+    .stage-footer > span:first-child { max-width: 610px; }
+    .progress-line { flex: 1; height: 4px; overflow: hidden; border-radius: 999px; background: rgba(255,255,255,.055); }
+    .progress-fill { height: 100%; width: 5%; border-radius: inherit; background: linear-gradient(90deg, var(--blue), var(--cyan), var(--purple)); transition: width .24s ease; }
+    .phase-position { min-width: 42px; text-align: right; color: #aebfd3; font-weight: 800; }
+
+    @keyframes nodePulse { 0%,100% { opacity: 1; } 50% { opacity: .72; } }
+    @keyframes boundaryPulse { 0%,100% { stroke-opacity: .65; } 50% { stroke-opacity: 1; } }
+    @keyframes dashFlow { to { stroke-dashoffset: -32; } }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+
+    @media (max-width: 1180px) {
+      .main-grid { grid-template-columns: 282px minmax(0,1fr); }
+      .phase-nav { max-height: none; }
+      .stage-facts { grid-template-columns: 1fr 1fr; }
+      .stage-facts .fact:last-child { grid-column: 1 / -1; }
+      .explanation-card { grid-template-columns: 1fr 1fr; }
+      .explanation-text { grid-column: 1 / -1; }
+    }
+    @media (max-width: 900px) {
+      body { padding: 10px; }
+      .topbar-main { flex-direction: column; }
+      .tour-controls { width: 100%; min-width: 0; justify-content: stretch; }
+      .control-btn { flex: 1; }
+      .scope-strip { grid-template-columns: repeat(3,1fr); }
+      .main-grid { grid-template-columns: 1fr; }
+      .phase-nav {
+        min-height: 0;
+        max-height: none;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .phase-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+      .phase-group-label { grid-column: 1 / -1; }
+      .stage { padding: 18px 14px; }
+      .stage-heading { flex-direction: column; min-height: 0; margin-bottom: 12px; }
+      .added-pill { align-self: flex-start; text-align: left; }
+      .graph-card { overflow-x: auto; }
+      #architectureGraph { min-width: 980px; }
+    }
+    @media (max-width: 620px) {
+      body { padding: 0; }
+      .app-shell { border-radius: 0; border-left: 0; border-right: 0; }
+      .topbar { padding: 18px 15px 16px; }
+      .scope-strip { grid-template-columns: repeat(2,1fr); }
+      .phase-list { grid-template-columns: 1fr; }
+      .stage-facts, .explanation-card { grid-template-columns: 1fr; }
+      .stage-facts .fact:last-child, .explanation-text { grid-column: auto; }
+      .demo-banner { grid-template-columns: 34px 1fr; }
+      .replay-inline { grid-column: 1 / -1; }
+      .stage-footer { flex-wrap: wrap; }
+      .progress-line { order: 3; flex-basis: 100%; }
+      .legend { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app-shell" aria-label="AI engineering architecture walkthrough">
+    <header class="topbar">
+      <div class="topbar-main">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-dot"></span>Interactive AI engineering architecture</div>
+          <h1>From a human workflow to a learning software factory</h1>
+          <p>Each phase externalizes one more responsibility from an individual developer or model into an engineered system. Select a phase to redraw the architecture and animate the exact behavior that capability adds.</p>
+        </div>
+        <div class="tour-controls" aria-label="Tour controls">
+          <button class="control-btn" id="prevButton" type="button">← Previous</button>
+          <button class="control-btn" id="replayButton" type="button">Replay flow</button>
+          <button class="control-btn primary" id="nextButton" type="button">Next component →</button>
+        </div>
+      </div>
+      <div class="scope-strip" id="scopeStrip" aria-label="Architecture scope ladder"></div>
+      <div class="taxonomy-note"><strong>How to read this:</strong> this is a nested architecture, not a canonical industry timeline. A factory operates many job graphs; each graph may contain several bounded agent loops; each loop runs a harnessed, context-managed agent.</div>
+    </header>
+
+    <div class="main-grid">
+      <aside class="phase-nav" aria-label="Build-out phases">
+        <div class="nav-heading">Build-out phases</div>
+        <div class="phase-list" id="phaseList"></div>
+      </aside>
+
+      <section class="stage" aria-live="polite">
+        <div class="stage-heading">
+          <div>
+            <div class="stage-index" id="stageIndex">Phase 1 · Human-led workflow</div>
+            <h2 id="stageTitle">Manual software delivery</h2>
+          </div>
+          <div class="added-pill" id="addedPill">Baseline: one human owns every responsibility</div>
+        </div>
+
+        <div class="stage-facts">
+          <div class="fact"><label>Primary unit</label><strong id="unitText">One engineer-led ticket</strong></div>
+          <div class="fact"><label>Control locus</label><strong id="controlText">Human judgment</strong></div>
+          <div class="fact"><label>Defining question</label><strong id="questionText">How does one person turn intent into working software?</strong></div>
+        </div>
+
+        <div class="graph-card">
+          <div class="graph-toolbar">
+            <div class="graph-label" id="graphLabel">Current architecture · Human-led workflow</div>
+            <div class="toolbar-right">
+              <div class="legend" aria-hidden="true"><span><i></i>normal</span><span><i class="fail"></i>failure</span><span><i class="feedback"></i>feedback</span></div>
+              <div class="demo-state" id="demoState">Ready</div>
+            </div>
+          </div>
+          <svg id="architectureGraph" viewBox="0 0 1500 820" role="img" aria-labelledby="graphTitle graphDescription">
+            <title id="graphTitle">Progressive AI engineering architecture</title>
+            <desc id="graphDescription">A dynamic architecture diagram showing a human workflow becoming an agent work cell, a bounded loop, a workflow graph, a multi-job software factory, and a continuous improvement system.</desc>
+            <defs>
+              <linearGradient id="nodeSource" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#1b314d"/><stop offset="1" stop-color="#12243b"/></linearGradient>
+              <linearGradient id="nodeHuman" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#60482b"/><stop offset="1" stop-color="#3d3225"/></linearGradient>
+              <linearGradient id="nodeAgent" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#4c3977"/><stop offset="1" stop-color="#2b365f"/></linearGradient>
+              <linearGradient id="nodeContext" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#1d5360"/><stop offset="1" stop-color="#183847"/></linearGradient>
+              <linearGradient id="nodeControl" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#244d70"/><stop offset="1" stop-color="#1a304e"/></linearGradient>
+              <linearGradient id="nodeQuality" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#245342"/><stop offset="1" stop-color="#183a35"/></linearGradient>
+              <linearGradient id="nodeFail" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#603142"/><stop offset="1" stop-color="#3d2633"/></linearGradient>
+              <linearGradient id="nodeStore" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#214a59"/><stop offset="1" stop-color="#18313d"/></linearGradient>
+              <linearGradient id="nodeRelease" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#2e5e45"/><stop offset="1" stop-color="#1b3e34"/></linearGradient>
+              <linearGradient id="nodeImprove" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#583764"/><stop offset="1" stop-color="#382b4d"/></linearGradient>
+              <linearGradient id="nodeWorkspace" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#304b72"/><stop offset="1" stop-color="#232e50"/></linearGradient>
+              <filter id="nodeGlow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="7" result="b"/><feFlood flood-color="#66eee1" flood-opacity=".55"/><feComposite in2="b" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+              <filter id="redGlow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="7" result="b"/><feFlood flood-color="#ff7589" flood-opacity=".55"/><feComposite in2="b" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+              <filter id="edgeGlow" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+              <filter id="tokenGlow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+              <marker id="arrowDefault" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L10 5 L0 10 z" fill="#536c88"/></marker>
+              <marker id="arrowPass" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L10 5 L0 10 z" fill="#5f9dc3"/></marker>
+              <marker id="arrowFail" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L10 5 L0 10 z" fill="#b95c6c"/></marker>
+              <marker id="arrowHuman" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L10 5 L0 10 z" fill="#b78a50"/></marker>
+              <marker id="arrowFeedback" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L10 5 L0 10 z" fill="#a26ab8"/></marker>
+              <marker id="arrowTelemetry" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L10 5 L0 10 z" fill="#45909b"/></marker>
+              <marker id="arrowControl" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L10 5 L0 10 z" fill="#6686b9"/></marker>
+            </defs>
+            <g id="laneLayer"></g>
+            <g id="boundaryLayer"></g>
+            <g id="edgeLayer"></g>
+            <g id="edgeLabelLayer"></g>
+            <g id="nodeLayer"></g>
+            <g id="tokenLayer"></g>
+            <g id="toastLayer"></g>
+          </svg>
+          <div class="demo-banner" id="demoBanner">
+            <div class="demo-icon" id="demoIcon">→</div>
+            <div class="demo-copy"><strong id="demoHeadline">Select a phase or replay the flow</strong><span id="demoText">The animation follows work through the architecture currently on screen.</span></div>
+            <button class="replay-inline" id="replayInline" type="button">Replay this phase</button>
+          </div>
+        </div>
+
+        <div class="explanation-card">
+          <div class="explanation-text" id="explanationText"></div>
+          <aside class="insight-card add"><div class="insight-label">What this adds</div><strong id="addsTitle"></strong><p id="addsText"></p></aside>
+          <aside class="insight-card gap"><div class="insight-label">What remains unsolved</div><strong id="gapTitle"></strong><p id="gapText"></p></aside>
+        </div>
+
+        <footer class="stage-footer">
+          <span>Use the simplest layer that reliably solves the workload. More autonomy increases the importance of validation, budgets, observability, and containment.</span>
+          <div class="progress-line" aria-hidden="true"><div class="progress-fill" id="progressFill"></div></div>
+          <span class="phase-position" id="phasePosition">1 / 20</span>
+        </footer>
+      </section>
+    </div>
+  </main>
+
+  <script>
+  (() => {
+    'use strict';
+    const NS = 'http://www.w3.org/2000/svg';
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const C = { blue:'#60c8ff', cyan:'#66eee1', purple:'#a994ff', green:'#68e59d', amber:'#ffcb70', red:'#ff7589' };
+
+    const scopeBands = [
+      { id:'human', short:'01', label:'Human-led workflow' },
+      { id:'agent', short:'02', label:'Agent work cell' },
+      { id:'loop', short:'03', label:'Task lifecycle loop' },
+      { id:'graph', short:'04', label:'One-job graph' },
+      { id:'factory', short:'05', label:'Factory operations' },
+      { id:'learning', short:'06', label:'Learning system' }
+    ];
+
+    const views = {
+      human: {
+        label: 'Human-led workflow',
+        lanes: [{x:42,y:61,text:'HUMAN-LED DELIVERY'}],
+        nodes: {
+          intake:{x:58,y:345,w:165,h:78,kind:'source',icon:'IN',title:'Work request',subtitle:'Ticket · idea · incident'},
+          intent:{x:292,y:345,w:190,h:78,kind:'context',icon:'S',title:'Intent + acceptance',subtitle:'Persistent goal and evidence'},
+          human:{x:610,y:290,w:265,h:165,kind:'human',icon:'H',title:'Human engineer',subtitle:'Interpret · implement · check',items:['context','tools','judgment']},
+          assistant:{x:610,y:93,w:265,h:94,kind:'agent',icon:'AI',title:'AI assistant',subtitle:'Suggests; human chooses actions'},
+          release:{x:1115,y:345,w:170,h:78,kind:'release',icon:'✓',title:'Delivered change',subtitle:'Human accepts outcome'}
+        },
+        edges: {
+          'intake-human':{from:'intake',to:'human',d:'M223 384 C360 384 475 372 610 372',kind:'pass'},
+          'human-release':{from:'human',to:'release',d:'M875 372 C962 372 1030 384 1115 384',kind:'pass'},
+          'human-assistant':{from:'human',to:'assistant',d:'M742 290 L742 187',kind:'human',label:'ask',lx:775,ly:238},
+          'assistant-human':{from:'assistant',to:'human',d:'M806 187 C858 225 858 260 806 290',kind:'feedback',label:'suggestion',lx:872,ly:238},
+          'intake-intent':{from:'intake',to:'intent',d:'M223 384 L292 384',kind:'pass'},
+          'intent-human':{from:'intent',to:'human',d:'M482 384 C535 384 559 372 610 372',kind:'pass'},
+          'intent-assistant':{from:'intent',to:'assistant',d:'M387 345 C405 225 516 140 610 140',kind:'feedback',label:'grounding',lx:492,ly:222}
+        },
+        boundaries: {}
+      },
+
+      agent: {
+        label: 'Agent work cell',
+        lanes: [{x:42,y:61,text:'ONE AUTONOMOUS WORK CELL'}],
+        nodes: {
+          spec:{x:55,y:346,w:190,h:78,kind:'source',icon:'S',title:'Task / specification',subtitle:'Goal supplied to worker'},
+          context:{x:315,y:346,w:185,h:78,kind:'context',icon:'C',title:'Context builder',subtitle:'Retrieve · select · compact'},
+          agent:{x:665,y:310,w:230,h:145,kind:'agent',icon:'AI',title:'Coding agent',subtitle:'Chooses the next action',items:['model','memory','tool calls']},
+          tools:{x:665,y:100,w:230,h:90,kind:'control',icon:'T',title:'Tool interfaces',subtitle:'Search · edit · shell · APIs'},
+          runtime:{x:665,y:570,w:230,h:90,kind:'store',icon:'R',title:'Execution runtime',subtitle:'Worktree · sandbox · state'},
+          candidate:{x:1125,y:346,w:185,h:78,kind:'release',icon:'?',title:'Candidate output',subtitle:'Agent says it is done'}
+        },
+        edges: {
+          'spec-agent':{from:'spec',to:'agent',d:'M245 385 C390 385 516 382 665 382',kind:'pass'},
+          'spec-context':{from:'spec',to:'context',d:'M245 385 L315 385',kind:'pass'},
+          'context-agent':{from:'context',to:'agent',d:'M500 385 C555 385 605 382 665 382',kind:'pass'},
+          'agent-tools':{from:'agent',to:'tools',d:'M745 310 C695 260 695 225 745 190',kind:'control',label:'call',lx:696,ly:250},
+          'tools-agent':{from:'tools',to:'agent',d:'M815 190 C864 225 864 260 815 310',kind:'feedback',label:'result',lx:875,ly:250},
+          'agent-runtime':{from:'agent',to:'runtime',d:'M745 455 C695 500 695 535 745 570',kind:'control',label:'read / write',lx:686,ly:520},
+          'runtime-agent':{from:'runtime',to:'agent',d:'M815 570 C865 535 865 500 815 455',kind:'feedback',label:'state',lx:879,ly:520},
+          'agent-candidate':{from:'agent',to:'candidate',d:'M895 382 C984 382 1041 385 1125 385',kind:'pass'}
+        },
+        boundaries: {
+          minimal:{x:622,y:65,w:318,h:435,label:'Minimal agent harness · model ↔ tools',kind:'harness'},
+          harness:{x:620,y:60,w:322,h:645,label:'Engineered harness · tools · environment · state · recovery · permissions',kind:'harness'}
+        }
+      },
+
+      loop: {
+        label: 'Durable task lifecycle',
+        lanes: [{x:42,y:61,text:'ONE PERSISTENT TASK LIFECYCLE'}],
+        nodes: {
+          task:{x:45,y:337,w:170,h:82,kind:'source',icon:'S',title:'Task + state',subtitle:'Goal and current status'},
+          stop:{x:285,y:88,w:210,h:84,kind:'control',icon:'!',title:'Stop policy',subtitle:'Budgets · cancel · stuck detection'},
+          controller:{x:285,y:290,w:210,h:155,kind:'control',icon:'L',title:'Loop controller',subtitle:'Continue · pause · resume',items:['iteration','backoff','events']},
+          checkpoint:{x:285,y:590,w:210,h:82,kind:'store',icon:'DB',title:'Checkpoint store',subtitle:'State survives restarts'},
+          context:{x:575,y:88,w:190,h:84,kind:'context',icon:'C',title:'Context manager',subtitle:'Retrieve · compact · handoff'},
+          agent:{x:575,y:300,w:190,h:125,kind:'agent',icon:'AI',title:'Agent iteration',subtitle:'Reason and choose action',items:['model','prompt','memory']},
+          tools:{x:575,y:590,w:190,h:82,kind:'control',icon:'T',title:'Tools / environment',subtitle:'Execute real actions'},
+          observation:{x:845,y:590,w:190,h:82,kind:'context',icon:'O',title:'Observation',subtitle:'Tool result or error'},
+          verifier:{x:1090,y:300,w:190,h:125,kind:'quality',icon:'V',title:'Runtime verifier',subtitle:'External outcome evidence',items:['tests','scenarios','policy']},
+          failure:{x:1090,y:590,w:190,h:82,kind:'fail',icon:'X',title:'Failure evidence',subtitle:'Machine-readable reason'},
+          candidate:{x:1330,y:322,w:145,h:82,kind:'release',icon:'✓',title:'Candidate',subtitle:'Verified result'},
+          escalation:{x:1330,y:590,w:145,h:82,kind:'human',icon:'H',title:'Escalation',subtitle:'Budget exhausted'},
+          artifacts:{x:825,y:88,w:220,h:84,kind:'store',icon:'A',title:'Artifact contract',subtitle:'plan · patch · reports · handoff'}
+        },
+        edges: {
+          'task-controller':{from:'task',to:'controller',d:'M215 378 L285 378',kind:'pass'},
+          'stop-controller':{from:'stop',to:'controller',d:'M390 172 L390 290',kind:'control'},
+          'controller-context':{from:'controller',to:'context',d:'M495 340 C535 270 565 215 650 172',kind:'control'},
+          'context-agent':{from:'context',to:'agent',d:'M670 172 L670 300',kind:'pass'},
+          'agent-tools':{from:'agent',to:'tools',d:'M630 425 C600 500 600 540 630 590',kind:'control'},
+          'tools-observation':{from:'tools',to:'observation',d:'M765 631 L845 631',kind:'pass'},
+          'observation-controller':{from:'observation',to:'controller',d:'M845 625 C655 545 575 500 495 420',kind:'feedback',label:'next observation',lx:680,ly:536},
+          'controller-checkpoint':{from:'controller',to:'checkpoint',d:'M390 445 L390 590',kind:'telemetry',label:'save',lx:425,ly:520},
+          'controller-verifier':{from:'controller',to:'verifier',d:'M495 368 C680 368 898 362 1090 362',kind:'pass',label:'candidate',lx:793,ly:326},
+          'verifier-candidate':{from:'verifier',to:'candidate',d:'M1280 362 L1330 362',kind:'pass',label:'pass',lx:1305,ly:329},
+          'verifier-failure':{from:'verifier',to:'failure',d:'M1185 425 L1185 590',kind:'fail',label:'fail',lx:1222,ly:516},
+          'failure-controller':{from:'failure',to:'controller',d:'M1090 631 C860 731 555 650 495 428',kind:'feedback',label:'evidence + retry',lx:785,ly:710},
+          'failure-escalation':{from:'failure',to:'escalation',d:'M1280 631 L1330 631',kind:'human',label:'limit reached',lx:1305,ly:596},
+          'controller-candidate':{from:'controller',to:'candidate',d:'M495 330 C770 230 1095 225 1402 322',kind:'pass',label:'self-declared done',lx:930,ly:218},
+          'context-artifacts':{from:'context',to:'artifacts',d:'M765 130 L825 130',kind:'telemetry'},
+          'agent-artifacts':{from:'agent',to:'artifacts',d:'M765 330 C830 280 878 210 910 172',kind:'telemetry'},
+          'checkpoint-artifacts':{from:'checkpoint',to:'artifacts',d:'M495 631 C668 565 793 420 910 172',kind:'telemetry'},
+          'verifier-artifacts':{from:'verifier',to:'artifacts',d:'M1132 300 C1089 230 1038 182 1005 172',kind:'telemetry'}
+        },
+        boundaries: {
+          loop:{x:260,y:60,w:795,h:650,label:'Loop engineering · lifecycle state · context management · stop conditions · checkpoints · events',kind:'loop'}
+        }
+      },
+
+      graph: {
+        label: 'Explicit one-job workflow graph',
+        lanes: [{x:42,y:61,text:'ONE COMPLEX JOB · TOPOLOGY OWNED BY SOFTWARE'}],
+        nodes: {
+          spec:{x:40,y:334,w:150,h:82,kind:'source',icon:'S',title:'Specification',subtitle:'Intent + acceptance'},
+          engine:{x:235,y:286,w:190,h:178,kind:'control',icon:'G',title:'Graph engine',subtitle:'Routes runnable nodes',items:['edges','checkpoint','resume']},
+          plan:{x:490,y:92,w:165,h:82,kind:'agent',icon:'P',title:'Plan',subtitle:'Planner agent'},
+          build:{x:490,y:318,w:165,h:100,kind:'agent',icon:'B',title:'Build',subtitle:'Implementer loop'},
+          test:{x:725,y:318,w:165,h:100,kind:'quality',icon:'T',title:'Test / validate',subtitle:'Deterministic checks'},
+          repair:{x:725,y:575,w:165,h:82,kind:'agent',icon:'R',title:'Repair',subtitle:'Evidence-driven loop'},
+          review:{x:970,y:318,w:175,h:100,kind:'quality',icon:'RV',title:'Review',subtitle:'Independent judgment'},
+          security:{x:965,y:92,w:180,h:82,kind:'quality',icon:'SEC',title:'Security review',subtitle:'Specialized branch'},
+          docs:{x:965,y:318,w:180,h:82,kind:'quality',icon:'DOC',title:'Docs / API review',subtitle:'Specialized branch'},
+          perf:{x:965,y:575,w:180,h:82,kind:'quality',icon:'PERF',title:'Performance check',subtitle:'Specialized branch'},
+          join:{x:1190,y:318,w:150,h:100,kind:'control',icon:'J',title:'Join',subtitle:'All required branches'},
+          risk:{x:1190,y:92,w:150,h:82,kind:'control',icon:'?',title:'Risk router',subtitle:'Policy selects gate'},
+          human:{x:1190,y:575,w:150,h:82,kind:'human',icon:'H',title:'Human gate',subtitle:'Meaningful judgment'},
+          candidate:{x:1365,y:329,w:110,h:82,kind:'release',icon:'✓',title:'Candidate',subtitle:'Job complete'},
+          artifacts:{x:490,y:718,w:650,h:66,kind:'store',icon:'A',title:'Shared artifacts + checkpoint state',subtitle:'plan.md · patch · test report · review findings · approval state'}
+        },
+        edges: {
+          'spec-engine':{from:'spec',to:'engine',d:'M190 375 L235 375',kind:'pass'},
+          'engine-plan':{from:'engine',to:'plan',d:'M425 320 C457 250 470 195 490 133',kind:'control'},
+          'plan-build':{from:'plan',to:'build',d:'M572 174 L572 318',kind:'pass'},
+          'build-test':{from:'build',to:'test',d:'M655 368 L725 368',kind:'pass'},
+          'test-repair':{from:'test',to:'repair',d:'M807 418 L807 575',kind:'fail',label:'fail',lx:842,ly:506},
+          'repair-build':{from:'repair',to:'build',d:'M725 616 C650 616 572 540 572 418',kind:'feedback',label:'evidence',lx:636,ly:570},
+          'test-review':{from:'test',to:'review',d:'M890 368 L970 368',kind:'pass',label:'pass',lx:930,ly:333},
+          'review-candidate':{from:'review',to:'candidate',d:'M1145 368 C1228 368 1292 370 1365 370',kind:'pass'},
+          'test-security':{from:'test',to:'security',d:'M807 318 C830 220 887 150 965 133',kind:'control'},
+          'test-docs':{from:'test',to:'docs',d:'M890 368 L965 359',kind:'control'},
+          'test-perf':{from:'test',to:'perf',d:'M807 418 C830 515 888 598 965 616',kind:'control'},
+          'security-join':{from:'security',to:'join',d:'M1145 133 C1208 165 1251 235 1265 318',kind:'pass'},
+          'docs-join':{from:'docs',to:'join',d:'M1145 359 L1190 368',kind:'pass'},
+          'perf-join':{from:'perf',to:'join',d:'M1145 616 C1207 575 1250 500 1265 418',kind:'pass'},
+          'join-candidate':{from:'join',to:'candidate',d:'M1340 368 L1365 370',kind:'pass'},
+          'join-risk':{from:'join',to:'risk',d:'M1265 318 L1265 174',kind:'control'},
+          'risk-candidate':{from:'risk',to:'candidate',d:'M1340 133 C1408 178 1420 250 1420 329',kind:'pass',label:'low risk',lx:1415,ly:218},
+          'risk-human':{from:'risk',to:'human',d:'M1265 174 L1265 575',kind:'human',label:'high risk',lx:1305,ly:380},
+          'human-candidate':{from:'human',to:'candidate',d:'M1340 616 C1400 570 1420 490 1420 411',kind:'human'},
+          'plan-artifacts':{from:'plan',to:'artifacts',d:'M572 174 C600 390 650 585 690 718',kind:'telemetry'},
+          'build-artifacts':{from:'build',to:'artifacts',d:'M572 418 C590 560 630 660 690 718',kind:'telemetry'},
+          'test-artifacts':{from:'test',to:'artifacts',d:'M807 418 C800 555 790 650 785 718',kind:'telemetry'},
+          'review-artifacts':{from:'review',to:'artifacts',d:'M1057 418 C1010 560 950 660 905 718',kind:'telemetry'},
+          'engine-artifacts':{from:'engine',to:'artifacts',d:'M330 464 C350 650 455 750 490 750',kind:'telemetry'}
+        },
+        boundaries: {
+          graph:{x:214,y:58,w:1148,h:642,label:'Per-job workflow graph · nodes may be agents, deterministic tools, humans, or policy gates',kind:'graph'}
+        }
+      },
+
+      factory: {
+        label: 'Multi-job software factory',
+        lanes: [
+          {x:42,y:48,text:'CONTROL PLANE'},
+          {x:42,y:236,text:'ISOLATED EXECUTION PLANE'},
+          {x:42,y:594,text:'EVIDENCE + LEARNING PLANE'}
+        ],
+        nodes: {
+          sources:{x:45,y:78,w:170,h:86,kind:'source',icon:'IN',title:'Work intake',subtitle:'Issues · specs · incidents'},
+          queue:{x:255,y:78,w:160,h:86,kind:'store',icon:'Q',title:'Eligible queue',subtitle:'Durable job state'},
+          scheduler:{x:455,y:64,w:190,h:114,kind:'control',icon:'S',title:'Scheduler',subtitle:'Priority · concurrency · budgets',items:['leases','routing','reconcile']},
+          ledger:{x:690,y:78,w:175,h:86,kind:'store',icon:'DB',title:'Job ledger',subtitle:'Attempts · ownership · status'},
+          policy:{x:910,y:78,w:180,h:86,kind:'human',icon:'P',title:'Policy engine',subtitle:'Risk · permissions · approvals'},
+          workspaceA:{x:250,y:300,w:220,h:145,kind:'workspace',icon:'A',title:'Workspace A',subtitle:'Isolated checkout + job graph',items:['P','B','T','R']},
+          workspaceB:{x:515,y:300,w:220,h:145,kind:'workspace',icon:'B',title:'Workspace B',subtitle:'Isolated checkout + job graph',items:['P','B','T','R']},
+          workspaceC:{x:780,y:300,w:220,h:145,kind:'workspace',icon:'C',title:'Workspace C',subtitle:'Isolated checkout + job graph',items:['P','B','T','R']},
+          candidate:{x:1045,y:327,w:150,h:90,kind:'release',icon:'C',title:'Candidate',subtitle:'Validated branch'},
+          pr:{x:1045,y:485,w:150,h:86,kind:'control',icon:'PR',title:'Pull request',subtitle:'Review packet'},
+          ci:{x:1240,y:300,w:150,h:86,kind:'quality',icon:'CI',title:'CI / merge queue',subtitle:'Integration evidence'},
+          release:{x:1240,y:455,w:150,h:86,kind:'release',icon:'R',title:'Release / canary',subtitle:'Reversible rollout'},
+          prod:{x:1240,y:610,w:150,h:86,kind:'release',icon:'PROD',title:'Production',subtitle:'Runtime behavior'},
+          observability:{x:250,y:650,w:570,h:102,kind:'store',icon:'O',title:'Run ledger · traces · artifacts · provenance',subtitle:'Path · versions · cost · outcomes · human interventions',items:['metrics','logs','evidence','config IDs']},
+          eval:{x:860,y:650,w:205,h:102,kind:'improve',icon:'E',title:'Eval laboratory',subtitle:'Representative tasks + graders',items:['slices','baselines','holdouts']},
+          candidateConfig:{x:1095,y:650,w:180,h:102,kind:'improve',icon:'Δ',title:'Candidate config',subtitle:'Model · harness · context · graph'},
+          registry:{x:1095,y:770,w:180,h:44,kind:'improve',icon:'✓',title:'Promoted factory config',subtitle:''}
+        },
+        edges: {
+          'sources-queue':{from:'sources',to:'queue',d:'M215 121 L255 121',kind:'pass'},
+          'queue-scheduler':{from:'queue',to:'scheduler',d:'M415 121 L455 121',kind:'pass'},
+          'scheduler-ledger':{from:'scheduler',to:'ledger',d:'M645 121 L690 121',kind:'telemetry'},
+          'queue-policy':{from:'queue',to:'policy',d:'M415 100 C600 20 780 20 910 100',kind:'human',label:'admission',lx:660,ly:34},
+          'policy-scheduler':{from:'policy',to:'scheduler',d:'M910 142 C790 205 665 205 645 142',kind:'control'},
+          'scheduler-A':{from:'scheduler',to:'workspaceA',d:'M520 178 C445 225 390 255 360 300',kind:'control'},
+          'scheduler-B':{from:'scheduler',to:'workspaceB',d:'M550 178 C560 225 592 255 625 300',kind:'control'},
+          'scheduler-C':{from:'scheduler',to:'workspaceC',d:'M590 178 C700 215 820 255 890 300',kind:'control'},
+          'A-candidate':{from:'workspaceA',to:'candidate',d:'M470 372 C690 372 850 372 1045 372',kind:'pass'},
+          'B-candidate':{from:'workspaceB',to:'candidate',d:'M735 372 C850 372 930 372 1045 372',kind:'pass'},
+          'C-candidate':{from:'workspaceC',to:'candidate',d:'M1000 372 L1045 372',kind:'pass'},
+          'candidate-pr':{from:'candidate',to:'pr',d:'M1120 417 L1120 485',kind:'pass'},
+          'pr-ci':{from:'pr',to:'ci',d:'M1195 528 C1240 520 1315 465 1315 386',kind:'pass'},
+          'ci-policy':{from:'ci',to:'policy',d:'M1315 300 C1295 180 1150 112 1090 121',kind:'human',label:'release evidence',lx:1220,ly:196},
+          'policy-release':{from:'policy',to:'release',d:'M1090 142 C1215 215 1315 320 1315 455',kind:'human'},
+          'release-prod':{from:'release',to:'prod',d:'M1315 541 L1315 610',kind:'pass'},
+          'scheduler-observability':{from:'scheduler',to:'observability',d:'M550 178 C520 380 500 520 500 650',kind:'telemetry'},
+          'A-observability':{from:'workspaceA',to:'observability',d:'M360 445 C360 535 390 610 440 650',kind:'telemetry'},
+          'B-observability':{from:'workspaceB',to:'observability',d:'M625 445 C625 535 610 610 590 650',kind:'telemetry'},
+          'C-observability':{from:'workspaceC',to:'observability',d:'M890 445 C850 540 790 620 740 650',kind:'telemetry'},
+          'ci-observability':{from:'ci',to:'observability',d:'M1240 343 C1100 480 950 590 820 690',kind:'telemetry'},
+          'prod-observability':{from:'prod',to:'observability',d:'M1240 653 C1100 735 950 735 820 710',kind:'telemetry'},
+          'observability-eval':{from:'observability',to:'eval',d:'M820 701 L860 701',kind:'feedback'},
+          'eval-candidateConfig':{from:'eval',to:'candidateConfig',d:'M1065 701 L1095 701',kind:'feedback'},
+          'prod-eval':{from:'prod',to:'eval',d:'M1240 680 C1185 760 1100 775 1065 730',kind:'feedback',label:'production signals',lx:1150,ly:782},
+          'candidateConfig-registry':{from:'candidateConfig',to:'registry',d:'M1185 752 L1185 770',kind:'feedback'},
+          'registry-scheduler':{from:'registry',to:'scheduler',d:'M1095 792 C760 812 550 650 550 178',kind:'feedback',label:'promote',lx:710,ly:790},
+          'registry-workspaces':{from:'registry',to:'workspaceC',d:'M1095 792 C965 730 905 575 890 445',kind:'feedback'}
+        },
+        boundaries: {
+          fleet:{x:220,y:255,w:810,h:225,label:'Workspace manager + agent fleet · one isolated environment per job',kind:'graph'},
+          security:{x:228,y:264,w:795,h:205,label:'Security boundary · scoped credentials · filesystem · network egress',kind:'security'},
+          learning:{x:835,y:615,w:475,h:198,label:'Offline evaluation and configuration promotion',kind:'learning'}
+        }
+      }
+    };
+
+    const phases = [
+      {
+        band:'human', group:'Human-led workflow', nav:'Manual delivery', navSub:'One person owns every hidden step',
+        title:'Manual software delivery: one human is the entire system', added:'Baseline: intelligence, context, tools, verification, and approval live in one person',
+        view:'human', nodes:['intake','human','release'], edges:['intake-human','human-release'], newNodes:['intake','human','release'],
+        unit:'One engineer-led ticket', control:'Human judgment', question:'How does one person turn intent into working software?',
+        paragraphs:[
+          'A ticket arrives and one engineer interprets the request, gathers context, chooses tools, edits code, checks the result, handles failures, and decides whether the change is ready. The workflow may look simple because all of the state and branching live inside the person’s head.',
+          'This is the correct baseline for every later step. AI does not make those responsibilities disappear; the architecture gradually makes them explicit, repeatable, inspectable, and delegable.'
+        ],
+        addsTitle:'A complete but human-bound delivery loop.', addsText:'The system works because a skilled person supplies every missing capability and notices when reality disagrees with the plan.',
+        gapTitle:'Nothing is externalized or reusable.', gapText:'Throughput, continuity, and quality all depend on one person being present and remembering the work.',
+        outcome:['success','One ticket reaches delivery','The human silently supplies the context, action loop, verification, and recovery that later components will externalize.'],
+        demo:'generic', route:['intake-human','human-release'], messages:['The engineer receives the request and reconstructs what it really means.','The same person implements, checks, and accepts the result.']
+      },
+      {
+        band:'human', group:'Human-led workflow', nav:'AI-assisted workflow', navSub:'The human still drives every turn',
+        title:'AI assistant: add leverage without transferring control', added:'New component: an AI assistant inside a human-controlled workflow',
+        view:'human', nodes:['intake','human','assistant','release'], edges:['intake-human','human-assistant','assistant-human','human-release'], newNodes:['assistant'], newEdges:['human-assistant','assistant-human'],
+        unit:'One human-led interaction', control:'Human chooses each action', question:'Can the model make the engineer faster without owning the task?',
+        paragraphs:[
+          'An assistant can explain code, propose a patch, draft tests, or suggest a diagnosis. The human decides what context to provide, when to ask another question, which suggestion to apply, and whether the result is acceptable.',
+          'This is useful augmentation, but it is not yet an autonomous agent architecture. The unit of work remains the conversation turn and the human is still the loop controller, tool runner, verifier, and recovery mechanism.'
+        ],
+        addsTitle:'Faster ideation and implementation assistance.', addsText:'The model contributes intelligence while the human retains tactical control and continuously checks its output.',
+        gapTitle:'The workflow still requires synchronous steering.', gapText:'Nothing continues, retries, or validates independently after the human stops interacting.',
+        outcome:['success','The assistant accelerates a human decision','The model proposes; the human selects, executes, and verifies. Control has not moved out of the human workflow.'],
+        demo:'generic', route:['intake-human','human-assistant','assistant-human','human-release'], messages:['The human interprets the ticket.','The human asks for help on a bounded problem.','The assistant returns a suggestion, not an authoritative action.','The human decides what to use and delivers the change.']
+      },
+      {
+        band:'human', group:'Human-led workflow', nav:'Intent engineering', navSub:'Persist the goal and acceptance evidence',
+        title:'Intent and acceptance engineering: make “done” legible', added:'New component: a persistent specification and explicit acceptance criteria',
+        view:'human', nodes:['intake','intent','human','assistant','release'], edges:['intake-intent','intent-human','intent-assistant','assistant-human','human-release'], newNodes:['intent'], newEdges:['intake-intent','intent-human','intent-assistant'],
+        unit:'One specified change', control:'Human intent, made explicit', question:'What outcome must remain true after the work is complete?',
+        paragraphs:[
+          'Before increasing autonomy, the system needs a persistent representation of intent: the behavior to add or preserve, constraints, risks, and observable acceptance criteria. A vague ticket cannot be made reliable merely by adding more agents.',
+          'The specification does not need to be enormous. Its purpose is to survive handoffs and provide a shared source of truth for implementation, verification, review, and later evaluation.'
+        ],
+        addsTitle:'A durable target for both humans and models.', addsText:'The request is no longer reconstructed from chat history or assumed knowledge; acceptance evidence becomes part of the work item.',
+        gapTitle:'A person still owns execution and continuation.', gapText:'The goal is clearer, but the architecture has not yet delegated tool use or next-action decisions.',
+        outcome:['success','The ticket becomes an executable intent packet','The assistant and human now share explicit constraints and acceptance criteria instead of a vague request.'],
+        demo:'generic', route:['intake-intent','intent-assistant','assistant-human','human-release'], messages:['The raw request is turned into durable intent and acceptance criteria.','The same specification grounds the assistant.','The assistant’s suggestion returns to the human with the constraints preserved.','The human delivers against a clearer target.']
+      },
+      {
+        band:'agent', group:'Agent work cell', nav:'Tool-using agent', navSub:'The model chooses tactical actions',
+        title:'Agent: delegate next-action decisions to a model', added:'New component: a model-directed action loop with tools',
+        view:'agent', nodes:['spec','agent','tools','candidate'], edges:['spec-agent','agent-tools','tools-agent','agent-candidate'], boundaries:['minimal'], newNodes:['agent','tools'], newEdges:['agent-tools','tools-agent'], newBoundaries:['minimal'],
+        unit:'One autonomous agent session', control:'Model inside a minimal harness', question:'Can the worker decide which action to take next?',
+        paragraphs:[
+          'A coding agent receives an objective, inspects files, invokes tools, edits code, runs commands, observes results, and decides what to do next. Even a “single agent” already contains an internal action loop; agent and loop are not mutually exclusive labels.',
+          'The important shift is control: the model now owns tactical sequencing inside the session. But somebody still has to start the session, detect stalls, decide whether “done” is correct, and connect the result to the rest of delivery.'
+        ],
+        addsTitle:'Autonomous action within one session.', addsText:'The model can pursue a goal over multiple tool calls instead of waiting for a human to approve each step.',
+        gapTitle:'Session completion is not task correctness.', gapText:'The system still lacks engineered isolation, durable lifecycle state, and an external completion criterion.',
+        outcome:['fail','The agent says “done”','It acted autonomously, but nothing outside the session has established that the requirement is satisfied.'],
+        demo:'generic', route:['spec-agent','agent-tools','tools-agent','agent-tools','tools-agent','agent-candidate'], messages:['The objective enters an autonomous worker.','The model chooses a repository tool.','The tool result becomes the next observation.','The model chooses another action.','The environment responds again.','The agent ends the session with a candidate.'], finalColor:C.amber
+      },
+      {
+        band:'agent', group:'Agent work cell', nav:'Harness engineering', navSub:'Engineer the environment around the model',
+        title:'Harness engineering: turn a capable model into a dependable work cell', added:'New component: stable tools, isolated runtime, state, permissions, timeouts, and recovery',
+        view:'agent', nodes:['spec','agent','tools','runtime','candidate'], edges:['spec-agent','agent-tools','tools-agent','agent-runtime','runtime-agent','agent-candidate'], boundaries:['harness'], newNodes:['runtime'], newEdges:['agent-runtime','runtime-agent'], newBoundaries:['harness'],
+        unit:'One engineered work cell', control:'Model inside deterministic boundaries', question:'What environment makes useful actions easy and unsafe actions hard?',
+        paragraphs:[
+          'The harness is the software around the model: system instructions, tool schemas, repository access, shell execution, worktree or sandbox, permission boundaries, timeouts, checkpoints, error normalization, and trace hooks. The agent existed inside a minimal harness already; this phase makes that harness an explicit engineering product.',
+          'A strong harness removes incidental difficulty. The worker no longer needs to rediscover the build command, guess where it may write, interpret opaque tool errors, or rely on a prompt as the only safety boundary.'
+        ],
+        addsTitle:'A reproducible, constrained execution environment.', addsText:'The same model can become materially more reliable because tools, state, errors, and filesystem access are designed for autonomous use.',
+        gapTitle:'The work cell can still receive the wrong information.', gapText:'Environment quality does not solve missing intent, stale context, or weak relevance selection.',
+        outcome:['success','The same agent behaves more predictably','Stable interfaces, isolation, and recoverable state reduce tool confusion without changing the model.'],
+        demo:'generic', route:['spec-agent','agent-runtime','runtime-agent','agent-tools','tools-agent','agent-candidate'], messages:['The task enters an engineered work cell.','The harness provisions an isolated workspace and durable state.','The agent sees a clean, agent-readable environment.','A stable tool interface performs the action.','Errors and results return in a predictable form.','The work cell produces a candidate reproducibly.']
+      },
+      {
+        band:'agent', group:'Agent work cell', nav:'Context engineering', navSub:'Curate the information state',
+        title:'Context engineering: supply the right facts at the right moment', added:'New component: retrieval, selection, compaction, and structured handoff before execution',
+        view:'agent', nodes:['spec','context','agent','tools','runtime','candidate'], edges:['spec-context','context-agent','agent-tools','tools-agent','agent-runtime','runtime-agent','agent-candidate'], boundaries:['harness'], newNodes:['context'], newEdges:['spec-context','context-agent'],
+        unit:'One context-managed work cell', control:'Harness prepares model information state', question:'What must this worker know now—and what should be omitted?',
+        paragraphs:[
+          'Context engineering governs the complete information state presented to the model: specification, relevant files, repository map, architecture rules, prior decisions, tool documentation, failure evidence, and compressed history. The goal is not maximum context; it is high relevance, freshness, provenance, and low contradiction.',
+          'By making context construction a component, teams can test role-specific recipes, retrieve on demand, isolate untrusted content, compact long histories, and resume with structured handoffs rather than replaying an entire conversation.'
+        ],
+        addsTitle:'A deliberate context-kitting step.', addsText:'The agent spends less attention finding basics and is less likely to miss constraints buried in a huge prompt or stale transcript.',
+        gapTitle:'The session can still stop, stall, or drift without an owner.', gapText:'Context quality improves one invocation; it does not yet own continuation, budgets, checkpoints, or recovery across time.',
+        outcome:['success','A tailored context packet enters the work cell','The worker receives the relevant acceptance criteria, code, rules, and prior evidence—not the entire repository and chat history.'],
+        demo:'generic', route:['spec-context','context-agent','agent-runtime','runtime-agent','agent-tools','tools-agent','agent-candidate'], messages:['The context builder starts from durable intent.','It retrieves only the files, rules, and prior decisions needed now.','The harness provisions the work environment.','The worker receives structured state.','A tool action is executed.','The result returns without flooding the context window.','The agent produces a better-grounded candidate.']
+      },
+      {
+        band:'loop', group:'Durable task lifecycle', nav:'Loop engineering', navSub:'Own continuation, state, and stopping',
+        title:'Loop engineering: make persistence and self-correction first-class', added:'New component: an external lifecycle controller with checkpoints, budgets, stop conditions, and events',
+        view:'loop', nodes:['task','stop','controller','checkpoint','context','agent','tools','observation','candidate'], edges:['task-controller','stop-controller','controller-context','context-agent','agent-tools','tools-observation','observation-controller','controller-checkpoint','controller-candidate'], boundaries:['loop'], newNodes:['stop','controller','checkpoint','observation'], newEdges:['observation-controller','controller-checkpoint','controller-candidate'], newBoundaries:['loop'],
+        nodeOverrides:{candidate:{icon:'?',title:'Stopped result',subtitle:'Loop policy says done'}},
+        unit:'One persistent task lifecycle', control:'Loop controller + model', question:'Can useful progress continue without a human driving every turn?',
+        paragraphs:[
+          'Loop engineering externalizes the lifecycle surrounding an agent. A serious loop owns continuation state, context-window management and compaction, tool execution, backoff, iteration and token limits, cancellation, stuck detection, checkpoints, approval pauses, event emission, and recovery after a session ends.',
+          'This is much more than drawing a retry arrow. The loop controller decides whether to continue, pause, compact, resume, escalate, or stop; the model still chooses tactical actions inside each iteration. At this stage, however, completion may still depend on the agent’s own judgment.'
+        ],
+        addsTitle:'Durable progress across iterations and restarts.', addsText:'A task can survive a context reset or process failure, resume from a checkpoint, and stop under explicit budgets instead of running forever.',
+        gapTitle:'The loop still needs an external definition of success.', gapText:'Persistence prevents premature stopping, but a persistent agent can also persistently pursue the wrong outcome.',
+        outcome:['improve','The task survives multiple iterations and a checkpoint','The controller—not the chat session—owns continuation, state, limits, and the final stop decision.'],
+        demo:'loopLifecycle'
+      },
+      {
+        band:'loop', group:'Durable task lifecycle', nav:'Runtime verifier', navSub:'Judge the artifact outside the model',
+        title:'Runtime verifier: establish external outcome evidence', added:'New component: an independent verifier with explicit pass and fail branches',
+        view:'loop', nodes:['task','stop','controller','checkpoint','context','agent','tools','observation','verifier','failure','candidate'], edges:['task-controller','stop-controller','controller-context','context-agent','agent-tools','tools-observation','observation-controller','controller-checkpoint','controller-verifier','verifier-candidate','verifier-failure'], boundaries:['loop'], newNodes:['verifier','failure'], newEdges:['controller-verifier','verifier-candidate','verifier-failure'],
+        unit:'One externally checked attempt', control:'Loop controller + verifier evidence', question:'Did this specific artifact actually satisfy the requirement?',
+        paragraphs:[
+          'A runtime verifier evaluates the concrete artifact being produced now. It may compile the project, run unit and integration tests, reproduce the bug, execute acceptance scenarios, inspect the diff, enforce architecture or security rules, measure performance, or deploy an ephemeral environment.',
+          'The crucial separation is that “done” no longer means the agent stopped or wrote a persuasive explanation. The environment and grader produce an independent signal. A verifier can still be incomplete or gameable, but failure is now visible and release can be blocked.'
+        ],
+        addsTitle:'A machine-readable pass/fail decision.', addsText:'The architecture distinguishes model confidence from observable behavior and prevents a known-bad attempt from quietly advancing.',
+        gapTitle:'Failure is visible but not yet repaired.', gapText:'The system knows why the artifact failed, but it still needs a controlled route that turns evidence into another attempt.',
+        outcome:['fail','The verifier rejects the artifact','The bad attempt is safely blocked. The next phase will close the loop around this external evidence.'],
+        demo:'verifierFail'
+      },
+      {
+        band:'loop', group:'Durable task lifecycle', nav:'Verified repair loop', navSub:'Feed failure evidence into bounded rework',
+        title:'Verified feedback loop: converge against evidence', added:'New component: bounded repair and escalation paths driven by verifier output',
+        view:'loop', nodes:['task','stop','controller','checkpoint','context','agent','tools','observation','verifier','failure','candidate','escalation'], edges:['task-controller','stop-controller','controller-context','context-agent','agent-tools','tools-observation','observation-controller','controller-checkpoint','controller-verifier','verifier-candidate','verifier-failure','failure-controller','failure-escalation'], boundaries:['loop'], newNodes:['escalation'], newEdges:['failure-controller','failure-escalation'],
+        unit:'One validated task lifecycle', control:'Loop controller closes around verifier', question:'Can failure become directed rework rather than a dead end?',
+        paragraphs:[
+          'The useful autonomous loop closes around an external verifier. On failure, the system captures evidence, classifies the problem, rebuilds the relevant context, and authorizes another bounded attempt. The worker is not merely told to “try again”; it receives the concrete reason the previous artifact failed.',
+          'Retry budgets, wall-clock and spend limits, repeated-failure detection, and escalation prevent infinite rework. The authoritative stop condition becomes “required evidence passed” or “policy says stop and escalate,” not model self-assessment.'
+        ],
+        addsTitle:'Evidence-driven convergence with a safe exit.', addsText:'The same task can fail, repair, and pass without a person manually reconstructing state or deciding every retry.',
+        gapTitle:'One loop is still one stream of work.', gapText:'Planning, implementation, testing, review, and approvals remain entangled when they need different permissions, artifacts, or retry semantics.',
+        outcome:['success','The second attempt passes the same verifier','External evidence directs the repair, and the loop stops only after the required checks succeed.'],
+        demo:'repairLoop'
+      },
+      {
+        band:'loop', group:'Durable task lifecycle', nav:'Artifact contracts', navSub:'Make state portable between sessions',
+        title:'Artifact and state contracts: make work handoff-safe', added:'New component: typed, durable plans, patches, reports, decisions, and checkpoints',
+        view:'loop', nodes:['task','stop','controller','checkpoint','context','agent','tools','observation','verifier','failure','candidate','escalation','artifacts'], edges:['task-controller','stop-controller','controller-context','context-agent','agent-tools','tools-observation','observation-controller','controller-checkpoint','controller-verifier','verifier-candidate','verifier-failure','failure-controller','failure-escalation','context-artifacts','agent-artifacts','checkpoint-artifacts','verifier-artifacts'], boundaries:['loop'], newNodes:['artifacts'], newEdges:['context-artifacts','agent-artifacts','checkpoint-artifacts','verifier-artifacts'],
+        unit:'One durable task record', control:'Loop + artifact protocol', question:'Can another process or role reliably continue this work?',
+        paragraphs:[
+          'Chat history is a poor workflow database. Structured artifacts—such as a plan, patch, validation report, review findings, screenshots, decision log, and completion record—give each stage a stable contract and preserve provenance across context resets or worker replacement.',
+          'This is the bridge from loops to graphs. Once outputs are explicit, later stages can consume them without inheriting the entire internal transcript, and a failed node can be resumed or replayed independently.'
+        ],
+        addsTitle:'Portable state and machine-readable handoffs.', addsText:'Fresh sessions and specialized roles can continue from durable artifacts instead of reconstructing intent from terminal output.',
+        gapTitle:'The topology is still implicit in controller code.', gapText:'The system can hand off work, but sequencing, branching, parallelism, and joins are not yet modeled as a first-class workflow.',
+        outcome:['improve','The run emits durable artifacts at every boundary','Plans, code, evidence, and decisions survive session replacement and become inputs to the next architectural layer.'],
+        demo:'artifactFlow'
+      },
+      {
+        band:'graph', group:'Explicit workflow', nav:'Workflow graph', navSub:'Make topology inspectable and resumable',
+        title:'Graph engineering: coordinate distinct stages as data', added:'New component: a graph engine with explicit nodes, branches, cycles, checkpoints, and typed handoffs',
+        view:'graph', nodes:['spec','engine','plan','build','test','repair','review','candidate','artifacts'], edges:['spec-engine','engine-plan','plan-build','build-test','test-repair','repair-build','test-review','review-candidate','engine-artifacts','plan-artifacts','build-artifacts','test-artifacts','review-artifacts'], boundaries:['graph'], newNodes:['engine','plan','build','test','repair','review'], newEdges:['engine-plan','test-repair','repair-build','test-review'], newBoundaries:['graph'],
+        unit:'One structured job graph', control:'Workflow engine owns topology', question:'How should different kinds of work and decision points coordinate?',
+        paragraphs:[
+          'A graph represents the workflow itself as versionable state. Nodes may run an agent, deterministic script, verifier, reviewer, human gate, or policy check. Edges encode ordering and conditions; cycles encode bounded repair; checkpoints let one failed node resume without replaying the entire job.',
+          'The difference from a loop is architectural, not visual. A loop owns one continuing task lifecycle. A graph coordinates several bounded responsibilities with distinct inputs, outputs, permissions, and retry semantics. Individual agent nodes can still contain their own internal loops.'
+        ],
+        addsTitle:'Explicit orchestration for one complex job.', addsText:'Planning, building, testing, repair, and review become independently observable and resumable rather than prompt conventions inside one session.',
+        gapTitle:'The first graph is still mostly sequential.', gapText:'Specialized checks that can run independently are not yet exploiting fan-out, fan-in, or parallelism.',
+        outcome:['success','The graph repairs only the failed stage','Testing sends evidence to a repair node, then resumes at build/test instead of restarting planning or the whole session.'],
+        demo:'graphBasic'
+      },
+      {
+        band:'graph', group:'Explicit workflow', nav:'Fan-out and fan-in', navSub:'Run specialized branches in parallel',
+        title:'Parallel graph: fan out independent work and join the evidence', added:'New component: concurrent security, documentation, and performance branches with a join barrier',
+        view:'graph', nodes:['spec','engine','plan','build','test','repair','security','docs','perf','join','candidate','artifacts'], edges:['spec-engine','engine-plan','plan-build','build-test','test-repair','repair-build','test-security','test-docs','test-perf','security-join','docs-join','perf-join','join-candidate','engine-artifacts','plan-artifacts','build-artifacts','test-artifacts'], boundaries:['graph'], newNodes:['security','docs','perf','join'], newEdges:['test-security','test-docs','test-perf','security-join','docs-join','perf-join'],
+        unit:'One graph with concurrent branches', control:'Graph engine + join conditions', question:'Which independent checks can run at the same time?',
+        paragraphs:[
+          'Graph execution can fan out after a common prerequisite, run independent reviewers or deterministic checks concurrently, and fan in at a join that requires all mandatory evidence. The graph engine tracks branch state, cancellation, timeouts, and partial failure.',
+          'This is not “more agents for its own sake.” Separate branches are valuable when they have distinct expertise, permissions, outputs, or latency profiles. A deterministic performance benchmark may be a better node than another language model.'
+        ],
+        addsTitle:'Parallelism without losing coordination.', addsText:'Security, API/docs, and performance evidence arrive independently, then converge under an explicit join rule.',
+        gapTitle:'Not every branch can be resolved automatically.', gapText:'Ambiguous product tradeoffs, high blast radius, and irreversible actions still need deliberate human or policy gates.',
+        outcome:['success','Three branches finish and join cleanly','Independent checks run concurrently; the candidate advances only after every required branch contributes its evidence.'],
+        demo:'parallelGraph'
+      },
+      {
+        band:'graph', group:'Explicit workflow', nav:'Human and risk gates', navSub:'Escalate judgment, not routine mechanics',
+        title:'Human-in-the-loop graph: route judgment by risk', added:'New component: a risk router and evidence-rich human approval node',
+        view:'graph', nodes:['spec','engine','plan','build','test','repair','security','docs','perf','join','risk','human','candidate','artifacts'], edges:['spec-engine','engine-plan','plan-build','build-test','test-repair','repair-build','test-security','test-docs','test-perf','security-join','docs-join','perf-join','join-risk','risk-candidate','risk-human','human-candidate','engine-artifacts','plan-artifacts','build-artifacts','test-artifacts'], boundaries:['graph'], newNodes:['risk','human'], newEdges:['join-risk','risk-candidate','risk-human','human-candidate'],
+        unit:'One policy-aware job graph', control:'Graph routes judgment by risk', question:'Where does human attention add unique value?',
+        paragraphs:[
+          'Humans should not approve every tool call. The graph should escalate the places where judgment, preference, accountability, or irreversibility matter: conflicting requirements, architecture tradeoffs, security exceptions, or production release authority.',
+          'A good human node receives a compact decision packet containing the intent, evidence, alternatives, recommendation, and consequences. It pauses and resumes durably rather than forcing a person to reconstruct the whole run.'
+        ],
+        addsTitle:'Strategic human judgment inside automation.', addsText:'Low-risk work can continue automatically while high-risk work pauses at a deliberate, inspectable gate.',
+        gapTitle:'A graph still operates one job at a time.', gapText:'Something outside the graph must decide which jobs are eligible, where they run, how many run, and how failed workers are reconciled.',
+        outcome:['success','A high-risk job pauses at one meaningful gate','The human resolves an exception with evidence, then the graph resumes without surrendering the rest of the workflow.'],
+        demo:'humanGate'
+      },
+      {
+        band:'factory', group:'Factory operations', nav:'Factory control plane', navSub:'Schedule a continuous stream of jobs',
+        title:'Factory control plane: operate deliverables, not sessions', added:'New component: durable intake, queueing, scheduling, budgets, ownership, retries, and reconciliation',
+        view:'factory', nodes:['sources','queue','scheduler','ledger','workspaceA','candidate'], edges:['sources-queue','queue-scheduler','scheduler-ledger','scheduler-A','A-candidate'], newNodes:['queue','scheduler','ledger'], newEdges:['queue-scheduler','scheduler-ledger','scheduler-A'],
+        unit:'A continuous stream of jobs', control:'Factory scheduler', question:'Which work runs, when, where, and under what budget?',
+        paragraphs:[
+          'The factory boundary appears when an outer system continuously accepts work, determines eligibility and priority, enforces bounded concurrency and spend, selects an appropriate model/harness route, assigns ownership, notices stalled workers, retries or cancels jobs, and reconciles desired state with reality.',
+          'This changes the unit of delegation from an interactive agent session to a deliverable-level job. The scheduler can keep an issue active across multiple agent continuations and graph-node retries without requiring a human to reopen terminals.'
+        ],
+        addsTitle:'Always-on job operations outside any one graph.', addsText:'The control plane owns queue state, leases, attempts, budgets, and recovery while the per-job graph owns execution details.',
+        gapTitle:'One shared environment cannot safely scale concurrency.', gapText:'Multiple jobs need independent checkouts, runtimes, credentials, and cleanup so they do not corrupt each other.',
+        outcome:['improve','A job is admitted, owned, and dispatched durably','The scheduler—not a developer watching terminals—decides when the job runs and records its lifecycle.'],
+        demo:'controlPlane'
+      },
+      {
+        band:'factory', group:'Factory operations', nav:'Isolated workspace fleet', navSub:'Run many graphs without collisions',
+        title:'Execution fleet: provision one isolated workspace per job', added:'New component: a workspace manager and bounded fleet of parallel agent graphs',
+        view:'factory', nodes:['sources','queue','scheduler','ledger','workspaceA','workspaceB','workspaceC','candidate'], edges:['sources-queue','queue-scheduler','scheduler-ledger','scheduler-A','scheduler-B','scheduler-C','A-candidate','B-candidate','C-candidate'], boundaries:['fleet'], newNodes:['workspaceB','workspaceC'], newEdges:['scheduler-B','scheduler-C','B-candidate','C-candidate'], newBoundaries:['fleet'],
+        unit:'A bounded fleet of isolated jobs', control:'Scheduler + workspace manager', question:'How can many jobs run concurrently without sharing mutable state?',
+        paragraphs:[
+          'Each eligible job receives its own worktree, container, VM, or otherwise isolated environment. The workspace manager provisions the checkout and dependencies, starts the job graph and agent processes, maintains a lease, and tears the environment down or preserves it for investigation.',
+          'The factory now contains many graphs, and each workspace may contain multiple agent loops. Concurrency is bounded deliberately because parallelism multiplies failures and cost just as readily as successes.'
+        ],
+        addsTitle:'Safe fleet-level parallelism.', addsText:'Jobs no longer edit the same checkout or inherit accidental state; the control plane can increase throughput without losing ownership.',
+        gapTitle:'Isolation alone is not a complete security model.', gapText:'Credentials, network access, filesystem scope, irreversible operations, and release authority still need explicit policy boundaries.',
+        outcome:['success','Three independent job graphs run in parallel','Each ticket has its own workspace and lifecycle, so one failure or cleanup does not corrupt the others.'],
+        demo:'fleet'
+      },
+      {
+        band:'factory', group:'Factory operations', nav:'Safety and governance', navSub:'Constrain capability and blast radius',
+        title:'Safety and governance: separate what agents can do from what they may do', added:'New component: containment boundaries, scoped credentials, network policy, and executable risk rules',
+        view:'factory', nodes:['sources','queue','scheduler','ledger','policy','workspaceA','workspaceB','workspaceC','candidate'], edges:['sources-queue','queue-policy','policy-scheduler','scheduler-ledger','scheduler-A','scheduler-B','scheduler-C','A-candidate','B-candidate','C-candidate'], boundaries:['fleet','security'], newNodes:['policy'], newEdges:['queue-policy','policy-scheduler'], newBoundaries:['security'],
+        unit:'A policy-constrained job fleet', control:'Scheduler + technical security boundaries', question:'What is the maximum blast radius of a wrong decision?',
+        paragraphs:[
+          'Prompts are not security boundaries. Autonomous execution needs technical containment: filesystem restrictions, minimal credentials, secret isolation, network egress rules, read-only versus write-capable tools, approval for irreversible actions, and auditable policy decisions.',
+          'A useful pattern is high autonomy inside a deliberately small blast radius. Risk class and evidence determine which tools, environments, and release rights a job receives; the worker does not carry broad production authority merely because it can generate code.'
+        ],
+        addsTitle:'Hard limits around autonomous capability.', addsText:'A compromised context, mistaken agent, or verifier-gaming attempt can only reach the resources granted to that job and role.',
+        gapTitle:'A validated branch is not delivered software.', gapText:'The factory still needs source-control, CI, merge, deployment, rollback, and production evidence to cover the rest of the SDLC.',
+        outcome:['success','A high-risk job is admitted with reduced permissions','Policy selects a constrained workspace and preserves approval authority outside the agent process.'],
+        demo:'safety'
+      },
+      {
+        band:'factory', group:'Factory operations', nav:'CI and release', navSub:'Carry evidence through delivery',
+        title:'Delivery integration: connect candidate work to CI, merge, release, and rollback', added:'New component: pull-request, integration, release-policy, and production stages',
+        view:'factory', nodes:['sources','queue','scheduler','ledger','policy','workspaceA','workspaceB','workspaceC','candidate','pr','ci','release','prod'], edges:['sources-queue','queue-policy','policy-scheduler','scheduler-ledger','scheduler-A','scheduler-B','scheduler-C','A-candidate','B-candidate','C-candidate','candidate-pr','pr-ci','ci-policy','policy-release','release-prod'], boundaries:['fleet','security'], newNodes:['pr','ci','release','prod'], newEdges:['candidate-pr','pr-ci','ci-policy','policy-release','release-prod'],
+        unit:'A deliverable through production', control:'Factory + CI/CD + release policy', question:'How does validated work become safely deployed behavior?',
+        paragraphs:[
+          'A software factory extends beyond code generation. It can create a branch or pull request, respond to review findings, rebase, repair CI, enter a merge queue, deploy behind a flag or canary, and roll back when production evidence violates policy.',
+          'Autonomy should expand by risk tier. Early factories should stop at a candidate PR; low-risk, reversible task classes may later auto-merge or deploy only when validation and rollback are strong enough.'
+        ],
+        addsTitle:'End-to-end SDLC integration.', addsText:'The same job identity and evidence follow the change through source control, integration, approval, rollout, and production.',
+        gapTitle:'The system cannot improve what it cannot explain.', gapText:'Without run-level traces, provenance, costs, and outcome attribution, teams will tune prompts and policies by anecdote.',
+        outcome:['success','A validated branch becomes a reversible production release','CI, policy, and canary stages preserve evidence and authority across the entire delivery path.'],
+        demo:'delivery'
+      },
+      {
+        band:'factory', group:'Factory operations', nav:'Observability and provenance', navSub:'Make every run explainable',
+        title:'Observability and provenance: instrument the factory itself', added:'New component: a cross-run ledger for traces, artifacts, versions, cost, latency, and outcomes',
+        view:'factory', nodes:['sources','queue','scheduler','ledger','policy','workspaceA','workspaceB','workspaceC','candidate','pr','ci','release','prod','observability'], edges:['sources-queue','queue-policy','policy-scheduler','scheduler-ledger','scheduler-A','scheduler-B','scheduler-C','A-candidate','B-candidate','C-candidate','candidate-pr','pr-ci','ci-policy','policy-release','release-prod','scheduler-observability','A-observability','B-observability','C-observability','ci-observability','prod-observability'], boundaries:['fleet','security'], newNodes:['observability'], newEdges:['scheduler-observability','A-observability','B-observability','C-observability','ci-observability','prod-observability'],
+        unit:'A measured fleet of deliverables', control:'Control plane informed by evidence', question:'Why did this run succeed, fail, cost more, or need a human?',
+        paragraphs:[
+          'Factory observability records queue latency, workflow path, node attempts, model and harness versions, context recipe, tool calls, verifier results, artifacts, human interventions, cost, cycle time, release outcome, and rollback. Provenance ties every artifact to the exact configuration that produced it.',
+          'The goal is not merely to watch a model “think.” It is to diagnose the production system: unclear intent, bad retrieval, tool failures, flaky checks, weak graders, poor routing, capacity limits, or policy bottlenecks.'
+        ],
+        addsTitle:'System-level diagnosis and economics.', addsText:'The factory can optimize accepted changes per human hour and cost per accepted change rather than celebrating raw token volume or convincing transcripts.',
+        gapTitle:'Production traces do not automatically prove a better design.', gapText:'Changes to models, prompts, context, tools, workflows, and verifiers need controlled evaluation across representative work.',
+        outcome:['improve','The completed run emits a full provenance record','The factory can now attribute outcome, cost, retries, evidence, and configuration instead of relying on anecdotes.'],
+        demo:'observability'
+      },
+      {
+        band:'learning', group:'Learning system', nav:'Eval laboratory', navSub:'Compare whole configurations offline',
+        title:'Eval engineering: measure the agent system, not just one patch', added:'New component: representative tasks, reproducible environments, graders, slices, baselines, and holdouts',
+        view:'factory', nodes:['sources','queue','scheduler','ledger','policy','workspaceA','workspaceB','workspaceC','candidate','pr','ci','release','prod','observability','eval','candidateConfig'], edges:['sources-queue','queue-policy','policy-scheduler','scheduler-ledger','scheduler-A','scheduler-B','scheduler-C','A-candidate','B-candidate','C-candidate','candidate-pr','pr-ci','ci-policy','policy-release','release-prod','scheduler-observability','A-observability','B-observability','C-observability','ci-observability','prod-observability','observability-eval','eval-candidateConfig'], boundaries:['fleet','security','learning'], newNodes:['eval','candidateConfig'], newEdges:['observability-eval','eval-candidateConfig'], newBoundaries:['learning'],
+        unit:'A versioned factory configuration', control:'Eval evidence governs promotion', question:'Is this model + harness + context + graph actually better across our work?',
+        paragraphs:[
+          'A runtime verifier asks whether one artifact passes. An eval asks whether an entire configuration—model, instructions, harness, tools, context policy, workflow, verifier suite, and routing policy—performs well across representative tasks and multiple trials.',
+          'A mature eval suite includes reproducible environments, explicit graders, task slices, baselines, holdouts, adversarial cases, human calibration, cost and latency, and trace analysis. Aggregate success can improve while a critical slice regresses, so promotion must look beyond one headline score.'
+        ],
+        addsTitle:'Evidence for changing the factory itself.', addsText:'New models or workflow changes are compared against a frozen baseline before they reach the live delivery path.',
+        gapTitle:'An eval lab is still only a laboratory.', gapText:'Production failures and usage signals must be converted into new eval cases, then proven improvements must be promoted back into operations.',
+        outcome:['improve','The eval suite blocks a misleading upgrade','Average success rises, but the security-sensitive slice regresses—so the candidate configuration is revised instead of promoted.'],
+        demo:'eval'
+      },
+      {
+        band:'learning', group:'Learning system', nav:'Learning software factory', navSub:'Turn one failure into a fleet-wide improvement',
+        title:'Learning software factory: close the organizational feedback loop', added:'New component: production feedback, versioned configuration, eval-gated promotion, and fleet-wide rollout',
+        view:'factory', nodes:['sources','queue','scheduler','ledger','policy','workspaceA','workspaceB','workspaceC','candidate','pr','ci','release','prod','observability','eval','candidateConfig','registry'], edges:['sources-queue','queue-policy','policy-scheduler','scheduler-ledger','scheduler-A','scheduler-B','scheduler-C','A-candidate','B-candidate','C-candidate','candidate-pr','pr-ci','ci-policy','policy-release','release-prod','scheduler-observability','A-observability','B-observability','C-observability','ci-observability','prod-observability','observability-eval','prod-eval','eval-candidateConfig','candidateConfig-registry','registry-scheduler','registry-workspaces'], boundaries:['fleet','security','learning'], newNodes:['registry'], newEdges:['prod-eval','candidateConfig-registry','registry-scheduler','registry-workspaces'],
+        unit:'A continuously improving production system', control:'Evidence-driven operational policy', question:'Can the organization learn once and improve every later worker?',
+        paragraphs:[
+          'The final loop operates across runs rather than inside one ticket. Production incidents, review findings, escaped defects, cost anomalies, and successful traces become representative eval cases. Candidate changes to the specification template, context recipe, harness, tools, graph, verifier, or model are tested against the broader suite.',
+          'Only a proven, versioned configuration is promoted to the fleet, and every later job inherits it. This is the substantive meaning of a software factory: not merely many agents, but a reliable production system that creates, evaluates, coordinates, operates, secures, delivers, and continuously improves autonomous software work.'
+        ],
+        addsTitle:'Compounding organizational learning.', addsText:'A novel failure produces a reusable system improvement instead of being rediscovered independently by every future agent.',
+        gapTitle:'No factory eliminates product judgment or uncertainty.', gapText:'The appropriate autonomy boundary remains a function of ambiguity, validation strength, reversibility, blast radius, and organizational risk tolerance.',
+        outcome:['improve','A production failure becomes a proven factory upgrade','The next job succeeds under the promoted configuration—showing that the system, not only the individual agent, learned.'],
+        demo:'learning'
+      }
+    ];
+
+    const el = id => document.getElementById(id);
+    const phaseList = el('phaseList');
+    const phaseNav = document.querySelector('.phase-nav');
+    const scopeStrip = el('scopeStrip');
+    const stageIndex = el('stageIndex');
+    const stageTitle = el('stageTitle');
+    const addedPill = el('addedPill');
+    const unitText = el('unitText');
+    const controlText = el('controlText');
+    const questionText = el('questionText');
+    const graphLabel = el('graphLabel');
+    const explanationText = el('explanationText');
+    const addsTitle = el('addsTitle');
+    const addsText = el('addsText');
+    const gapTitle = el('gapTitle');
+    const gapText = el('gapText');
+    const progressFill = el('progressFill');
+    const phasePosition = el('phasePosition');
+    const prevButton = el('prevButton');
+    const nextButton = el('nextButton');
+    const replayButton = el('replayButton');
+    const replayInline = el('replayInline');
+    const demoState = el('demoState');
+    const demoBanner = el('demoBanner');
+    const demoIcon = el('demoIcon');
+    const demoHeadline = el('demoHeadline');
+    const demoText = el('demoText');
+    const laneLayer = el('laneLayer');
+    const boundaryLayer = el('boundaryLayer');
+    const edgeLayer = el('edgeLayer');
+    const edgeLabelLayer = el('edgeLabelLayer');
+    const nodeLayer = el('nodeLayer');
+    const tokenLayer = el('tokenLayer');
+    const toastLayer = el('toastLayer');
+
+    let currentPhase = 0;
+    let runId = 0;
+    let demoRunning = false;
+    const phaseButtons = [];
+
+    function svgEl(name, attrs={}) {
+      const node = document.createElementNS(NS,name);
+      for (const [k,v] of Object.entries(attrs)) node.setAttribute(k,String(v));
+      return node;
+    }
+
+    function buildScopeStrip() {
+      scopeBands.forEach(b => {
+        const chip = document.createElement('div');
+        chip.className = 'scope-chip';
+        chip.dataset.band = b.id;
+        chip.innerHTML = `<span>${b.short}</span><strong>${b.label}</strong>`;
+        scopeStrip.appendChild(chip);
+      });
+    }
+
+    function buildPhaseButtons() {
+      let lastGroup = '';
+      phases.forEach((phase,index) => {
+        if (phase.group !== lastGroup) {
+          const label = document.createElement('div');
+          label.className = 'phase-group-label';
+          label.textContent = phase.group;
+          phaseList.appendChild(label);
+          lastGroup = phase.group;
+        }
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'phase-btn';
+        button.innerHTML = `<span class="phase-number">${String(index+1).padStart(2,'0')}</span><span class="phase-copy"><strong>${phase.nav}</strong><span>${phase.navSub}</span></span>`;
+        button.addEventListener('click',()=>selectPhase(index,true));
+        phaseButtons.push(button);
+        phaseList.appendChild(button);
+      });
+    }
+
+    function marker(kind) {
+      if (kind==='fail') return 'url(#arrowFail)';
+      if (kind==='human') return 'url(#arrowHuman)';
+      if (kind==='feedback') return 'url(#arrowFeedback)';
+      if (kind==='telemetry') return 'url(#arrowTelemetry)';
+      if (kind==='control') return 'url(#arrowControl)';
+      if (kind==='pass') return 'url(#arrowPass)';
+      return 'url(#arrowDefault)';
+    }
+
+    function iconColor(kind) {
+      return ({source:'#4674a5',human:'#b18243',agent:'#7965ca',context:'#3a9fa6',control:'#4c83b8',quality:'#44a16f',fail:'#b94e63',store:'#3f98a5',release:'#43a46d',improve:'#a55db5',workspace:'#6476b8'})[kind] || '#55708e';
+    }
+
+    function drawLanes(view) {
+      (view.lanes||[]).forEach(l => {
+        const line = svgEl('line',{x1:40,y1:l.y+15,x2:1460,y2:l.y+15,stroke:'rgba(144,178,216,.10)','stroke-width':1});
+        const text = svgEl('text',{x:l.x,y:l.y,class:'lane-label'}); text.textContent=l.text;
+        laneLayer.append(line,text);
+      });
+    }
+
+    function drawBoundary(id, def, phase) {
+      const isNew=(phase.newBoundaries||[]).includes(id);
+      const rect=svgEl('rect',{x:def.x,y:def.y,width:def.w,height:def.h,rx:24,class:`boundary ${def.kind||''}${isNew?' new-boundary':''}`});
+      const bw=Math.min(def.w-28,Math.max(170,def.label.length*6.8+28));
+      const bg=svgEl('rect',{x:def.x+18,y:def.y-14,width:bw,height:27,rx:8,class:'boundary-label-bg'});
+      const tx=svgEl('text',{x:def.x+32,y:def.y+4,class:`boundary-label ${def.kind||''}`}); tx.textContent=def.label;
+      boundaryLayer.append(rect,bg,tx);
+    }
+
+    function drawEdge(id, def, phase) {
+      const isNew=(phase.newEdges||[]).includes(id);
+      const path=svgEl('path',{id:`edge-${id}`,d:def.d,class:`edge ${def.kind||''}${isNew?' new-edge':''}`,'marker-end':marker(def.kind)});
+      edgeLayer.appendChild(path);
+      if(def.label){
+        const w=Math.max(48,def.label.length*7.1+18);
+        const bg=svgEl('rect',{x:def.lx-w/2,y:def.ly-14,width:w,height:23,rx:8,class:'edge-label-bg'});
+        const text=svgEl('text',{x:def.lx,y:def.ly+2,class:'edge-label'}); text.textContent=def.label;
+        edgeLabelLayer.append(bg,text);
+      }
+    }
+
+    function drawNode(id, def, phase) {
+      def = { ...def, ...((phase.nodeOverrides || {})[id] || {}) };
+      const isNew=(phase.newNodes||[]).includes(id);
+      const g=svgEl('g',{id:`node-${id}`,class:`node-group node-${def.kind}${isNew?' new-node':''}`});
+      const card=svgEl('rect',{x:def.x,y:def.y,width:def.w,height:def.h,rx:17,class:'node-card'}); g.appendChild(card);
+      const cx=def.x+28, cy=def.y+29;
+      const ib=svgEl('circle',{cx,cy,r:17,class:'node-icon-bg',fill:iconColor(def.kind)});
+      const it=svgEl('text',{x:cx,y:cy+.5,class:'node-icon'}); it.textContent=def.icon;
+      g.append(ib,it);
+      const title=svgEl('text',{x:def.x+52,y:def.y+27,class:'node-title'}); title.textContent=def.title;
+      const sub=svgEl('text',{x:def.x+52,y:def.y+48,class:'node-subtitle'}); sub.textContent=def.subtitle;
+      g.append(title,sub);
+      if(def.detail){ const d=svgEl('text',{x:def.x+16,y:def.y+68,class:'node-detail'}); d.textContent=def.detail; g.appendChild(d); }
+      if(def.items && def.items.length){
+        const y=def.y+def.h-28;
+        const total=def.items.length;
+        const gap=6;
+        const available=def.w-24-(total-1)*gap;
+        const cw=Math.max(34,available/total);
+        def.items.forEach((item,i)=>{
+          const x=def.x+12+i*(cw+gap);
+          const bg=svgEl('rect',{x,y,width:cw,height:19,rx:7,class:'chip-bg'});
+          const text=svgEl('text',{x:x+cw/2,y:y+13,class:'chip-text'}); text.textContent=item;
+          g.append(bg,text);
+        });
+      }
+      if(isNew){
+        const bw=42,bx=def.x+def.w-bw-9,by=def.y+def.h-20;
+        const bg=svgEl('rect',{x:bx,y:by,width:bw,height:15,rx:7,class:'new-badge-bg'});
+        const text=svgEl('text',{x:bx+bw/2,y:by+10.5,class:'new-badge-text'}); text.textContent='NEW';
+        g.append(bg,text);
+      }
+      nodeLayer.appendChild(g);
+    }
+
+    function renderGraph(index) {
+      const phase=phases[index], view=views[phase.view];
+      laneLayer.replaceChildren(); boundaryLayer.replaceChildren(); edgeLayer.replaceChildren(); edgeLabelLayer.replaceChildren(); nodeLayer.replaceChildren(); tokenLayer.replaceChildren(); toastLayer.replaceChildren();
+      drawLanes(view);
+      (phase.boundaries||[]).forEach(id=>drawBoundary(id,view.boundaries[id],phase));
+      (phase.edges||[]).forEach(id=>drawEdge(id,view.edges[id],phase));
+      (phase.nodes||[]).forEach(id=>drawNode(id,view.nodes[id],phase));
+    }
+
+    function updateScope(band) {
+      const idx=scopeBands.findIndex(b=>b.id===band);
+      [...scopeStrip.children].forEach((chip,i)=>{
+        chip.classList.toggle('active',i===idx);
+        chip.classList.toggle('done',i<idx);
+      });
+    }
+
+    function updateCopy(index) {
+      const p=phases[index];
+      stageIndex.textContent=`Phase ${index+1} · ${p.group}`;
+      stageTitle.textContent=p.title;
+      addedPill.textContent=p.added;
+      unitText.textContent=p.unit;
+      controlText.textContent=p.control;
+      questionText.textContent=p.question;
+      graphLabel.textContent=`Current architecture · ${views[p.view].label}`;
+      explanationText.innerHTML=p.paragraphs.map(x=>`<p>${x}</p>`).join('');
+      addsTitle.textContent=p.addsTitle; addsText.textContent=p.addsText;
+      gapTitle.textContent=p.gapTitle; gapText.textContent=p.gapText;
+      progressFill.style.width=`${((index+1)/phases.length)*100}%`;
+      phasePosition.textContent=`${index+1} / ${phases.length}`;
+      prevButton.disabled=index===0;
+      nextButton.disabled=index===phases.length-1;
+      nextButton.textContent=index===phases.length-1?'Complete architecture':'Next component →';
+      phaseButtons.forEach((b,i)=>{ b.classList.toggle('active',i===index); b.setAttribute('aria-current',i===index?'step':'false'); });
+      const activeButton = phaseButtons[index];
+      if (activeButton && phaseNav) {
+        const target = activeButton.offsetTop - phaseNav.clientHeight / 2 + activeButton.offsetHeight / 2;
+        phaseNav.scrollTo({ top: Math.max(0, target), behavior: reduced ? 'auto' : 'smooth' });
+      }
+      updateScope(p.band);
+    }
+
+    function setBanner(type,headline,text){
+      demoBanner.classList.remove('fail','success','improve');
+      if(type && type!=='neutral') demoBanner.classList.add(type);
+      demoIcon.textContent=type==='fail'?'!':type==='success'?'✓':type==='improve'?'Δ':'→';
+      demoHeadline.textContent=headline; demoText.textContent=text;
+    }
+
+    function clearActive(){
+      document.querySelectorAll('.node-group').forEach(n=>n.classList.remove('active','fail-active'));
+      document.querySelectorAll('.edge').forEach(e=>e.classList.remove('active'));
+    }
+    function setNodeActive(id,kind='normal'){
+      document.querySelectorAll('.node-group').forEach(n=>n.classList.remove('active','fail-active'));
+      const n=el(`node-${id}`); if(n) n.classList.add(kind==='fail'?'fail-active':'active');
+    }
+    function sleep(ms,id){ return new Promise(r=>setTimeout(()=>r(id===runId),reduced?Math.min(ms,14):ms)); }
+    function createToken(label='',color=C.cyan,r=12){
+      const g=svgEl('g',{class:'ticket'}); const c=svgEl('circle',{cx:0,cy:0,r,fill:color}); const t=svgEl('text',{x:0,y:.5}); t.textContent=label; g.append(c,t); tokenLayer.appendChild(g); return {group:g,circle:c,text:t};
+    }
+    function setTokenColor(t,color){ t.circle.setAttribute('fill',color); }
+    function fadeToken(t){ if(!t?.group) return; t.group.style.transition='opacity .35s ease'; t.group.style.opacity='0'; setTimeout(()=>t.group.remove(),400); }
+    function positionAtStart(t,edgeId){ const p=el(`edge-${edgeId}`); if(!p) return; const q=p.getPointAtLength(0); t.group.setAttribute('transform',`translate(${q.x} ${q.y})`); }
+
+    function animateEdge(t,edgeId,duration,message,id,opts={}){
+      return new Promise(resolve=>{
+        const path=el(`edge-${edgeId}`); const def=views[phases[currentPhase].view].edges[edgeId];
+        if(!path||!def||id!==runId) return resolve(false);
+        document.querySelectorAll('.edge').forEach(e=>e.classList.remove('active'));
+        path.classList.add('active');
+        setNodeActive(def.from,opts.fail?'fail':'normal');
+        if(message) setBanner(opts.bannerType||'neutral',opts.headline||'Work is moving',message);
+        const len=path.getTotalLength(); const start=performance.now();
+        function frame(now){
+          if(id!==runId) return resolve(false);
+          const p=Math.min(1,(now-start)/(reduced?1:duration)); const q=path.getPointAtLength(len*p);
+          t.group.setAttribute('transform',`translate(${q.x} ${q.y})`);
+          if(p<1) requestAnimationFrame(frame); else { setNodeActive(def.to,opts.fail?'fail':'normal'); resolve(true); }
+        }
+        requestAnimationFrame(frame);
+      });
+    }
+
+    async function follow(t,route,messages,id,duration=520,options={}){
+      if(route.length) positionAtStart(t,route[0]);
+      for(let i=0;i<route.length;i++){
+        if(id!==runId) return false;
+        await animateEdge(t,route[i],duration,messages?.[i]||'',id,options[i]||{});
+        await sleep(110,id);
+      }
+      return true;
+    }
+
+    function showToast(x,y,text,w=250){
+      const g=svgEl('g',{style:'animation:toastIn .25s ease both'});
+      const bg=svgEl('rect',{x:x-w/2,y:y-20,width:w,height:40,rx:12,class:'toast-bg'});
+      const tx=svgEl('text',{x,y:y+4,class:'toast-text'}); tx.textContent=text;
+      g.append(bg,tx); toastLayer.appendChild(g); return g;
+    }
+
+    async function runDemo(index){
+      const phase=phases[index];
+      const id=++runId;
+      demoRunning=true; demoState.textContent='Running'; demoState.classList.add('running');
+      clearActive(); tokenLayer.replaceChildren(); toastLayer.replaceChildren();
+      setBanner('neutral','Demonstrating the current phase','Follow the highlighted path and ticket token.');
+      try {
+        if(phase.demo==='generic'){
+          const t=createToken('1',C.blue);
+          await follow(t,phase.route,phase.messages,id,500);
+          setTokenColor(t,phase.finalColor||C.green);
+        }
+        if(phase.demo==='loopLifecycle'){
+          const t=createToken('1',C.blue);
+          await follow(t,['task-controller','controller-context','context-agent','agent-tools','tools-observation','observation-controller'],['The durable task record enters the lifecycle controller.','The controller assembles the next context window.','One agent iteration begins.','The model chooses a real tool action.','The environment returns an observation.','The observation—not a human prompt—drives the next iteration.'],id,430);
+          await animateEdge(t,'controller-checkpoint',420,'The controller checkpoints task state before continuing.',id);
+          showToast(390,548,'checkpoint · iteration 1',210);
+          await sleep(300,id);
+          await follow(t,['controller-context','context-agent','agent-tools','tools-observation','observation-controller'],['A fresh or compacted context is prepared.','The worker resumes from durable state.','Another action executes under the same budget.','The result becomes structured evidence.','The controller evaluates stop, continue, pause, or escalate.'],id,420);
+          await animateEdge(t,'controller-candidate',650,'The loop stops under explicit policy—but the result is still only self-declared.',id);
+          setTokenColor(t,C.amber);
+        }
+        if(phase.demo==='verifierFail'){
+          const t=createToken('1',C.blue);
+          await follow(t,['task-controller','controller-context','context-agent','agent-tools','tools-observation','observation-controller','controller-verifier'],['The task enters a bounded lifecycle.','The next context is prepared.','The agent implements an attempt.','A tool action changes the environment.','The result is observed.','The controller decides the artifact is ready for external checking.','The verifier evaluates the actual environment outcome.'],id,390);
+          setTokenColor(t,C.red);
+          await animateEdge(t,'verifier-failure',500,'The verifier rejects the artifact and blocks delivery.',id,{fail:true,bannerType:'fail',headline:'External evidence says the attempt failed'});
+        }
+        if(phase.demo==='repairLoop'){
+          const t=createToken('1',C.blue);
+          await follow(t,['task-controller','controller-context','context-agent','agent-tools','tools-observation','observation-controller','controller-verifier'],['The first attempt enters the loop.','Relevant context is prepared.','The worker implements.','The tool changes the environment.','The observation returns.','The controller submits the candidate.','The verifier checks the real outcome.'],id,330);
+          setTokenColor(t,C.red);
+          await animateEdge(t,'verifier-failure',390,'Attempt 1 fails with machine-readable evidence.',id,{fail:true,bannerType:'fail',headline:'Attempt 1 rejected'});
+          await animateEdge(t,'failure-controller',760,'The exact failure evidence returns to the bounded loop controller.',id,{bannerType:'improve',headline:'Directed rework'});
+          setTokenColor(t,C.blue);
+          await follow(t,['controller-context','context-agent','agent-tools','tools-observation','observation-controller','controller-verifier','verifier-candidate'],['The context is rebuilt around the failure—not the entire transcript.','The agent performs a targeted repair.','The corrected action executes.','The new observation returns.','The controller resubmits under the same stop policy.','The same verifier tests the corrected artifact.','Attempt 2 passes and becomes a candidate.'],id,350);
+          setTokenColor(t,C.green);
+        }
+        if(phase.demo==='artifactFlow'){
+          const t=createToken('1',C.blue);
+          await follow(t,['task-controller','controller-context','context-agent','agent-tools','tools-observation','observation-controller','controller-verifier','verifier-candidate'],['A durable task begins.','Context is materialized.','The agent produces work.','Tools change the repository.','The environment responds.','The lifecycle advances.','The artifact is independently verified.','The task completes.'],id,300);
+          setTokenColor(t,C.green); fadeToken(t);
+          await sleep(250,id);
+          const emissions=[['context-artifacts','context packet'],['agent-artifacts','patch + handoff'],['checkpoint-artifacts','continuation state'],['verifier-artifacts','validation report']];
+          for(const [edge,label] of emissions){ const e=createToken('',C.purple,7); await follow(e,[edge],[`Persist ${label} as a typed artifact.`],id,470); fadeToken(e); }
+          showToast(933,210,'A fresh worker can resume here',250);
+        }
+        if(phase.demo==='graphBasic'){
+          const t=createToken('1',C.blue);
+          await follow(t,['spec-engine','engine-plan','plan-build','build-test'],['The graph engine admits one specified job.','The topology sends complex work to a planning node.','The plan becomes a typed input to implementation.','Deterministic tests evaluate the artifact.'],id,390);
+          setTokenColor(t,C.red);
+          await animateEdge(t,'test-repair',420,'Only the failed branch enters repair.',id,{fail:true,bannerType:'fail',headline:'Test node failed'});
+          setTokenColor(t,C.blue);
+          await follow(t,['repair-build','build-test','test-review','review-candidate'],['Failure evidence returns to a dedicated repair node.','The graph resumes at build/test rather than replaying planning.','The corrected artifact passes to independent review.','The review node approves the candidate.'],id,390);
+          setTokenColor(t,C.green);
+        }
+        if(phase.demo==='parallelGraph'){
+          const main=createToken('1',C.blue);
+          await follow(main,['spec-engine','engine-plan','plan-build','build-test'],['The graph admits a complex job.','Planning runs once.','Implementation consumes the plan.','Common tests pass before fan-out.'],id,330);
+          fadeToken(main);
+          const branches=[
+            {label:'S',color:C.amber,route:['test-security','security-join'],msg:['Security review starts independently.','Security evidence reaches the join.']},
+            {label:'D',color:C.blue,route:['test-docs','docs-join'],msg:['Docs and API review start independently.','Documentation evidence reaches the join.']},
+            {label:'P',color:C.purple,route:['test-perf','perf-join'],msg:['A performance check starts independently.','Performance evidence reaches the join.']}
+          ];
+          const tokens=branches.map(b=>createToken(b.label,b.color,10));
+          await Promise.all(branches.map((b,i)=>follow(tokens[i],b.route,b.msg,id,620)));
+          tokens.forEach(fadeToken);
+          const joined=createToken('✓',C.green);
+          positionAtStart(joined,'join-candidate');
+          await follow(joined,['join-candidate'],['The join releases the candidate only after every required branch succeeds.'],id,520);
+        }
+        if(phase.demo==='humanGate'){
+          const t=createToken('R',C.amber);
+          await follow(t,['spec-engine','engine-plan','plan-build','build-test','test-security','security-join','join-risk','risk-human','human-candidate'],['A high-risk specification enters the graph.','Planning makes the tradeoff explicit.','Implementation runs in a bounded loop.','Deterministic checks pass.','A specialized security branch produces evidence.','Required branch evidence joins.','Policy classifies the change as high risk.','The graph pauses with a compact decision packet.','A human resolves the judgment call and the graph resumes.'],id,370);
+          setTokenColor(t,C.green);
+        }
+        if(phase.demo==='controlPlane'){
+          const t=createToken('1',C.blue);
+          await follow(t,['sources-queue','queue-scheduler','scheduler-A','A-candidate'],['An issue becomes an eligible job.','The scheduler claims ownership under a concurrency and budget policy.','A per-job graph is dispatched into a managed workspace.','The completed graph produces a candidate branch.'],id,470);
+          setTokenColor(t,C.green);
+          const l=createToken('',C.cyan,7); await follow(l,['scheduler-ledger'],['Ownership, attempts, timestamps, and state are committed to the job ledger.'],id,560); fadeToken(l);
+        }
+        if(phase.demo==='fleet'){
+          const base=createToken('Q',C.blue); await follow(base,['sources-queue','queue-scheduler'],['Several eligible jobs enter one durable queue.','The scheduler enforces a bounded fleet size.'],id,420); fadeToken(base);
+          const jobs=[
+            {t:createToken('A',C.blue,11),route:['scheduler-A','A-candidate'],msg:['Job A receives workspace A.','Its job graph completes independently.']},
+            {t:createToken('B',C.amber,11),route:['scheduler-B','B-candidate'],msg:['Job B receives workspace B.','Its result cannot overwrite job A.']},
+            {t:createToken('C',C.purple,11),route:['scheduler-C','C-candidate'],msg:['Job C receives workspace C.','The fleet runs three graphs concurrently.']}
+          ];
+          await Promise.all(jobs.map((j,i)=>(async()=>{await sleep(i*180,id); await follow(j.t,j.route,j.msg,id,700); setTokenColor(j.t,C.green);})()));
+        }
+        if(phase.demo==='safety'){
+          const t=createToken('R',C.amber);
+          await follow(t,['sources-queue','queue-policy','policy-scheduler','scheduler-A','A-candidate'],['A high-risk job enters the eligible queue.','Policy evaluates risk, credentials, network needs, and approval requirements.','The scheduler receives an executable permission profile.','The job runs inside a constrained workspace boundary.','The worker can produce a candidate without possessing broad release authority.'],id,500);
+          setTokenColor(t,C.green);
+        }
+        if(phase.demo==='delivery'){
+          const t=createToken('1',C.blue);
+          await follow(t,['sources-queue','queue-policy','policy-scheduler','scheduler-A','A-candidate','candidate-pr','pr-ci','ci-policy','policy-release','release-prod'],['A job enters controlled intake.','Risk determines its execution and release policy.','The scheduler dispatches it.','An isolated graph produces a validated branch.','The candidate exits execution.','A pull request carries the spec and evidence.','CI and the merge queue test integration reality.','Release evidence returns to policy.','Policy authorizes a reversible rollout.','The canary reaches production.'],id,350);
+          setTokenColor(t,C.green);
+        }
+        if(phase.demo==='observability'){
+          const t=createToken('1',C.blue);
+          await follow(t,['sources-queue','queue-policy','policy-scheduler','scheduler-A','A-candidate','candidate-pr','pr-ci','ci-policy','policy-release','release-prod'],['A measured job enters the factory.','Risk decisions are recorded.','Scheduling and budget decisions are recorded.','Tool and workflow traces accumulate.','The candidate is tied to its producing configuration.','The PR receives the evidence packet.','CI outcome is captured.','Policy decision is captured.','Release state is captured.','Production outcome closes the run.'],id,250);
+          setTokenColor(t,C.green); fadeToken(t);
+          const telemetry=['scheduler-observability','A-observability','ci-observability','prod-observability'];
+          for(const edge of telemetry){ const e=createToken('',C.cyan,6); await follow(e,[edge],['A structured event joins the run ledger.'],id,430); fadeToken(e); }
+          showToast(535,610,'Why, how long, how much, which config?',330);
+        }
+        if(phase.demo==='eval'){
+          const e=createToken('',C.purple,8);
+          await follow(e,['observability-eval','eval-candidateConfig'],['Representative traces and frozen tasks enter the offline eval suite.','The candidate model/harness/context/graph configuration is scored by task slice.'],id,680);
+          showToast(975,585,'Overall +8% · Security −12%',300);
+          setTokenColor(e,C.red);
+        }
+        if(phase.demo==='learning'){
+          const incident=createToken('!',C.red,11);
+          positionAtStart(incident,'prod-eval');
+          await follow(incident,['prod-eval','eval-candidateConfig','candidateConfig-registry','registry-scheduler'],['A production regression becomes a representative eval case.','A candidate context, harness, verifier, or workflow change is tested across the full suite.','Only the proven configuration is promoted.','The control plane adopts the new version for later jobs.'],id,620);
+          fadeToken(incident);
+          showToast(1185,748,'Factory config v19 promoted',270);
+          await sleep(450,id);
+          const t=createToken('2',C.blue);
+          await follow(t,['sources-queue','queue-policy','policy-scheduler','scheduler-C','C-candidate','candidate-pr','pr-ci','ci-policy','policy-release','release-prod'],['A later ticket enters the same factory.','The same policies apply.','The scheduler now references the promoted configuration.','A future workspace inherits the improved context/harness/verifier.','The job graph succeeds without rediscovering the old failure.','Evidence follows the branch.','Integration still verifies reality.','Policy still governs release.','The change rolls out reversibly.','Production confirms the improvement.'],id,290);
+          setTokenColor(t,C.green);
+        }
+
+        if(id!==runId) return;
+        const [type,headline,text]=phase.outcome;
+        setBanner(type,headline,text);
+      } finally {
+        if(id===runId){ demoRunning=false; demoState.textContent='Ready'; demoState.classList.remove('running'); setTimeout(()=>{if(id===runId)clearActive();},reduced?1:1000); }
+      }
+    }
+
+    function selectPhase(index,animate=true){
+      currentPhase=Math.max(0,Math.min(phases.length-1,index));
+      runId++; demoRunning=false; demoState.textContent='Ready'; demoState.classList.remove('running');
+      renderGraph(currentPhase); updateCopy(currentPhase);
+      setBanner('neutral','Architecture updated','The newly introduced component is highlighted; the representative flow will begin automatically.');
+      history.replaceState(null,'',`#phase=${currentPhase+1}`);
+      if(animate) setTimeout(()=>runDemo(currentPhase),reduced?10:480);
+    }
+
+    prevButton.addEventListener('click',()=>selectPhase(currentPhase-1,true));
+    nextButton.addEventListener('click',()=>selectPhase(currentPhase+1,true));
+    replayButton.addEventListener('click',()=>runDemo(currentPhase));
+    replayInline.addEventListener('click',()=>runDemo(currentPhase));
+    document.addEventListener('keydown',e=>{
+      if(e.target instanceof HTMLButtonElement) return;
+      if(e.key==='ArrowRight') selectPhase(currentPhase+1,true);
+      if(e.key==='ArrowLeft') selectPhase(currentPhase-1,true);
+      if(e.key.toLowerCase()==='r') runDemo(currentPhase);
+    });
+
+    buildScopeStrip(); buildPhaseButtons();
+    const m=location.hash.match(/phase=(\d+)/);
+    const initial=m?Math.max(0,Math.min(phases.length-1,Number(m[1])-1)):0;
+    selectPhase(initial,true);
+  })();
+  </script>
+</body>
+</html>
